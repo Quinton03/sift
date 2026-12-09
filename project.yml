@@ -1,0 +1,75 @@
+name: Sift
+options:
+  bundleIdPrefix: com.quinton
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+packages:
+  SiftCore:
+    path: Packages/SiftCore
+settings:
+  base:
+    DEVELOPMENT_TEAM: U7YDV678FK
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Sift:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: SiftCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quinton.sift
+        PRODUCT_NAME: Sift
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: App/Info.plist
+        SWIFT_EMIT_LOC_STRINGS: NO
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Sift
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        UIBackgroundModes: [audio]
+        UIAppFonts: [InterVariable.ttf]
+        UIDesignRequiresCompatibility: true
+        ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: Sift records audio so it can transcribe and summarize your talks.
+        NSSpeechRecognitionUsageDescription: Sift turns your recordings into text on this iPhone.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+  SiftUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AppUITests
+    dependencies:
+      - target: Sift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quinton.sift.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Sift
+schemes:
+  Sift:
+    build:
+      targets:
+        Sift: all
+        SiftUITests: [test]
+    test:
+      targets:
+        - SiftUITests
