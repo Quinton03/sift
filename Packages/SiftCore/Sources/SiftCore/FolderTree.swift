@@ -44,36 +44,133 @@ public enum FolderPalette {
 public struct FolderTree: Sendable {
     public let nodes: [FolderNode]
     public let recordings: [RecordingRef]
+    private let byID: [UUID: FolderNode]
+    private let kids: [UUID?: [FolderNode]]
+    private let direct: [UUID?: Int]
 
     public init(nodes: [FolderNode], recordings: [RecordingRef] = []) {
         self.nodes = nodes; self.recordings = recordings
-        fatalError("stub")
+        var map: [UUID: FolderNode] = [:]
+        for n in nodes { map[n.id] = n }
+        byID = map
+        var groups: [UUID?: [FolderNode]] = [:]
+        for n in nodes {
+            // A parent that does not exist counts as top level so no folder is lost.
+            let parent: UUID? = n.parentID.flatMap { map[$0] != nil ? $0 : nil }
+            groups[parent, default: []].append(n)
+        }
+        for key in groups.keys {
+            groups[key]?.sort { a, b in
+                if a.sortIndex != b.sortIndex { return a.sortIndex < b.sortIndex }
+                if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            }
+        }
+        kids = groups
+        var counts: [UUID?: Int] = [:]
+        for r in recordings { counts[r.folderID, default: 0] += 1 }
+        direct = counts
     }
 
-    public func node(_ id: UUID) -> FolderNode? { fatalError("stub") }
+    public func node(_ id: UUID) -> FolderNode? { byID[id] }
+
     /// Children sorted by sortIndex, then createdAt, then name. parent nil = top level.
-    public func children(of parent: UUID?) -> [FolderNode] { fatalError("stub") }
+    public func children(of parent: UUID?) -> [FolderNode] { kids[parent] ?? [] }
+
     /// Root first, the folder itself last.
-    public func path(to id: UUID) -> [FolderNode] { fatalError("stub") }
+    public func path(to id: UUID) -> [FolderNode] {
+        var result: [FolderNode] = []
+        var seen = Set<UUID>()
+        var cur: UUID? = id
+        while let c = cur, let n = byID[c], !seen.contains(c) {
+            seen.insert(c)
+            result.append(n)
+            cur = n.parentID
+        }
+        return result.reversed()
+    }
+
     /// Top level = 0.
-    public func depth(of id: UUID) -> Int { fatalError("stub") }
+    public func depth(of id: UUID) -> Int { max(path(to: id).count - 1, 0) }
+
     /// Walk up to the first colorHex, else FolderPalette.fallback.
-    public func effectiveColor(of id: UUID?) -> String { fatalError("stub") }
+    public func effectiveColor(of id: UUID?) -> String {
+        guard let id else { return FolderPalette.fallback }
+        for n in path(to: id).reversed() {
+            if let c = n.colorHex, !c.isEmpty { return c }
+        }
+        return FolderPalette.fallback
+    }
+
     /// Recordings in this folder and every descendant.
-    public func deepCount(of id: UUID) -> Int { fatalError("stub") }
+    public func deepCount(of id: UUID) -> Int {
+        directCount(of: id) + descendants(of: id).reduce(0) { $0 + directCount(of: $1) }
+    }
+
     /// Recordings directly in this folder (nil = Inbox).
-    public func directCount(of id: UUID?) -> Int { fatalError("stub") }
+    public func directCount(of id: UUID?) -> Int { direct[id] ?? 0 }
+
     /// Every descendant id (not the folder itself), depth first.
-    public func descendants(of id: UUID) -> [UUID] { fatalError("stub") }
+    public func descendants(of id: UUID) -> [UUID] {
+        var out: [UUID] = []
+        var seen: Set<UUID> = [id]
+        func walk(_ p: UUID) {
+            for c in children(of: p) where !seen.contains(c.id) {
+                seen.insert(c.id)
+                out.append(c.id)
+                walk(c.id)
+            }
+        }
+        walk(id)
+        return out
+    }
+
     /// Library tree rows: top level always; children of a folder only if it is in `open`.
-    public func visibleRows(open: Set<UUID>) -> [TreeRow] { fatalError("stub") }
+    public func visibleRows(open: Set<UUID>) -> [TreeRow] {
+        var rows: [TreeRow] = []
+        func walk(_ parent: UUID?, _ depth: Int) {
+            for n in children(of: parent) {
+                let has = !children(of: n.id).isEmpty
+                let isOpen = has && open.contains(n.id)
+                rows.append(TreeRow(node: n, depth: depth, hasChildren: has, isOpen: isOpen))
+                if isOpen { walk(n.id, depth + 1) }
+            }
+        }
+        walk(nil, 0)
+        return rows
+    }
+
     /// All folders, depth first, fully expanded, without `excluding` and its subtree.
-    public func pickRows(excluding: UUID?) -> [TreeRow] { fatalError("stub") }
+    public func pickRows(excluding: UUID?) -> [TreeRow] {
+        var rows: [TreeRow] = []
+        func walk(_ parent: UUID?, _ depth: Int) {
+            for n in children(of: parent) where n.id != excluding {
+                let has = children(of: n.id).contains { $0.id != excluding }
+                rows.append(TreeRow(node: n, depth: depth, hasChildren: has, isOpen: has))
+                walk(n.id, depth + 1)
+            }
+        }
+        walk(nil, 0)
+        return rows
+    }
+
     /// False when target is the folder itself or one of its descendants. target nil = top level.
-    public func canMove(folder: UUID, to target: UUID?) -> Bool { fatalError("stub") }
+    public func canMove(folder: UUID, to target: UUID?) -> Bool {
+        guard let target else { return true }
+        if target == folder { return false }
+        return !descendants(of: folder).contains(target)
+    }
+
     /// Color rule for a move: moving to top level -> keep the old effective color;
     /// moving under a parent -> nil (inherit).
-    public func colorAfterMove(folder: UUID, to target: UUID?) -> String? { fatalError("stub") }
+    public func colorAfterMove(folder: UUID, to target: UUID?) -> String? {
+        target == nil ? effectiveColor(of: folder) : nil
+    }
+
     /// "Lab / Ops meetings". nil = "Inbox".
-    public func pathLabel(of id: UUID?) -> String { fatalError("stub") }
+    public func pathLabel(of id: UUID?) -> String {
+        guard let id else { return "Inbox" }
+        let p = path(to: id)
+        return p.isEmpty ? "Inbox" : p.map(\.name).joined(separator: " / ")
+    }
 }
