@@ -97,6 +97,7 @@ private struct CrumbButtonStyle: ButtonStyle {
 }
 
 /// Left-aligned wrapping row (CSS flex-wrap) with one gap for both axes, items centered on each line.
+/// Shared by the folder and recording breadcrumbs.
 struct CrumbFlow: Layout {
     var spacing: CGFloat = 7
 
