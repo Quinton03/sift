@@ -62,8 +62,8 @@ enum DebugScreens {
         case "newfolder": app.sheet = .newFolder(parent: nil)
         case "newsubfolder": app.path = [.folder(SeedID.lab)]; app.sheet = .newFolder(parent: SeedID.lab)
         case "recorder", "recorder-paused", "recorder-dest":
-            app.path = [.folder(SeedID.helicon)]
-            let m = RecorderModel(folderID: SeedID.helicon, app: app, demo: true, demoPaused: screen == "recorder-paused")
+            app.path = []
+            let m = RecorderModel(folderID: nil, app: app, demo: true, demoPaused: screen == "recorder-paused")
             app.recorder = m
             m.start()
             if screen == "recorder-dest" { app.sheet = .recorderDestination }
