@@ -91,12 +91,14 @@ struct LibTapRow<Content: View>: View {
     /// VoiceOver action for the twisty ("Expand" / "Collapse").
     let toggleName: String?
     let onToggle: (() -> Void)?
+    /// iPad columns: the row on screen in the next column keeps a fill.
+    let selected: Bool
     let content: Content
 
     init(onTap: @escaping () -> Void, onLongPress: ((CGRect) -> Void)? = nil, toggleName: String? = nil,
-         onToggle: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+         onToggle: (() -> Void)? = nil, selected: Bool = false, @ViewBuilder content: () -> Content) {
         self.onTap = onTap; self.onLongPress = onLongPress; self.toggleName = toggleName
-        self.onToggle = onToggle; self.content = content()
+        self.onToggle = onToggle; self.selected = selected; self.content = content()
     }
 
     @State private var pressed = false
@@ -106,6 +108,7 @@ struct LibTapRow<Content: View>: View {
         content
             .opacity(pressed ? 0.45 : 1)
             .animation(.easeOut(duration: 0.15), value: pressed)
+            .rowFill(selected: selected)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .onTapGesture(perform: onTap)
             .onLongPressGesture(minimumDuration: 0.45, perform: {
@@ -114,7 +117,7 @@ struct LibTapRow<Content: View>: View {
                 onLongPress(frame)
             }, onPressingChanged: { pressed = $0 })
             .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { onTap() }
             .accessibilityActions {
                 if let onLongPress { Button("Options") { onLongPress(frame) } }
@@ -129,19 +132,23 @@ struct RecordingRow: View {
     let date: String
     let path: String
     let colorHex: String
+    /// iPad columns: the recording open in the detail column keeps a fill.
+    var selected = false
     let action: () -> Void
 
-    init(title: String, date: String, path: String, colorHex: String, action: @escaping () -> Void) {
-        self.title = title; self.date = date; self.path = path; self.colorHex = colorHex; self.action = action
+    init(title: String, date: String, path: String, colorHex: String, selected: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.date = date; self.path = path; self.colorHex = colorHex; self.selected = selected
+        self.action = action
     }
 
     /// Reads the model once (no live model reference is kept in the row).
-    init(_ recording: Recording, tree: FolderTree, now: Date = .now, action: @escaping () -> Void) {
+    init(_ recording: Recording, tree: FolderTree, now: Date = .now, selected: Bool = false, action: @escaping () -> Void) {
         let folderID = recording.folder?.id
         self.init(title: recording.title,
                   date: Format.dayLabel(recording.createdAt, now: now),
                   path: tree.pathLabel(of: folderID),
                   colorHex: folderID == nil ? FolderPalette.fallback : tree.effectiveColor(of: folderID),
+                  selected: selected,
                   action: action)
     }
 
@@ -177,7 +184,9 @@ struct RecordingRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(PressRowStyle())
+        .rowFill(selected: selected)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

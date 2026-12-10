@@ -28,9 +28,58 @@ struct IconButtonStyle: ButtonStyle {
         configuration.label
             .frame(width: 40, height: 40)
             .background(Circle().fill(configuration.isPressed ? pressed : .clear))
+            .hoverFill(Circle(), color: pressed)
             .contentShape(Circle())
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
+}
+
+// MARK: - Pointer hover (iPad trackpad or mouse). A flat fill or a dim, never the system lift (it adds a shadow).
+
+/// A flat fill behind the view while the pointer is over it. `selected` keeps the fill on (iPad column lists).
+struct HoverFill<S: Shape>: ViewModifier {
+    let shape: S
+    var color: Color = Theme.fill
+    var outset: CGFloat = 0
+    var selected = false
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                shape.fill(color)
+                    .padding(.horizontal, -outset)
+                    .opacity(selected || hovering ? 1 : 0)
+                    .animation(.easeOut(duration: 0.12), value: hovering)
+            }
+            .onHover { hovering = $0 }
+            .hoverEffectDisabled()
+    }
+}
+
+/// Dims the view a little while the pointer is over it (ink buttons, where a fill would not show).
+struct HoverDim: ViewModifier {
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(hovering ? 0.86 : 1)
+            .animation(.easeOut(duration: 0.12), value: hovering)
+            .onHover { hovering = $0 }
+            .hoverEffectDisabled()
+    }
+}
+
+extension View {
+    func hoverFill<S: Shape>(_ shape: S, color: Color = Theme.fill, outset: CGFloat = 0, selected: Bool = false) -> some View {
+        modifier(HoverFill(shape: shape, color: color, outset: outset, selected: selected))
+    }
+
+    /// List rows: a rounded fill that reaches 14 pt past the text on both sides.
+    func rowFill(selected: Bool = false) -> some View {
+        hoverFill(RoundedRectangle(cornerRadius: 14, style: .continuous), outset: 14, selected: selected)
+    }
+
+    func hoverDim() -> some View { modifier(HoverDim()) }
 }
 
 /// Rows fade to .45 when pressed (mockup .row:active).
@@ -94,6 +143,7 @@ struct NavRow<Leading: View, Trailing: View>: View {
 }
 
 /// Screen scaffold: paper background, 28 pt sides, 160 pt bottom room for the dock / player.
+/// Wide windows (iPad): the text column stops at Metrics.readingWidth and centers.
 struct ScreenScroll<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
@@ -101,7 +151,8 @@ struct ScreenScroll<Content: View>: View {
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, Metrics.side)
                 .padding(.bottom, Metrics.bottom)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
@@ -157,6 +208,7 @@ struct RecordButton: View {
                 .overlay(Circle().fill(Theme.rec).frame(width: 18, height: 18))
         }
         .buttonStyle(ScaleStyle())
+        .hoverDim()
         .accessibilityLabel("Record")
     }
 }
@@ -177,6 +229,7 @@ struct Cta: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(PressRowStyle())
+        .hoverDim()
     }
 }
 
@@ -268,6 +321,7 @@ struct MenuItemStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(configuration.isPressed ? Theme.fill2 : .clear))
+            .hoverFill(RoundedRectangle(cornerRadius: 12, style: .continuous), color: Theme.fill2)
     }
 }
 

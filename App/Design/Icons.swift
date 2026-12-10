@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Icons from the mockup SVGs (24-unit box, stroke 1.6). `gear` is new (Settings), drawn in the same style.
+/// Icons from the mockup SVGs (24-unit box, stroke 1.6). `gear` (Settings) and `sidebar` (iPad: show the Library
+/// column) are new, drawn in the same style.
 enum Icon: CaseIterable {
-    case back, tw, plus, folder, more, search, play, pause, x, move, share, edit, copy, trash, check, mic, gear
+    case back, tw, plus, folder, more, search, play, pause, x, move, share, edit, copy, trash, check, mic, gear, sidebar
 
     var filled: Bool { [.tw, .more, .play, .pause].contains(self) }
     var strokeWidth: CGFloat { self == .check ? 2 : 1.6 }
@@ -53,6 +54,9 @@ enum Icon: CaseIterable {
             p.addEllipse(in: CGRect(x: 10.5, y: 5, width: 5, height: 5))
             line([(4, 16.5), (8.5, 16.5)]); line([(13.5, 16.5), (20, 16.5)])
             p.addEllipse(in: CGRect(x: 8.5, y: 14, width: 5, height: 5))
+        case .sidebar:
+            p.addRoundedRect(in: CGRect(x: 3.5, y: 5, width: 17, height: 14), cornerSize: CGSize(width: 3, height: 3))
+            line([(9.5, 5), (9.5, 19)])
         }
         return p
     }

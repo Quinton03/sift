@@ -54,4 +54,10 @@ enum Metrics {
     static let side: CGFloat = 28
     static let bottom: CGFloat = 160
     static let navHeight: CGFloat = 40
+    /// Long text pages (recording, settings) stop growing here on wide windows and center (iPad).
+    static let readingWidth: CGFloat = 720
+    /// Sheet cards stop growing here on wide windows and center (iPad).
+    static let sheetWidth: CGFloat = 560
+    /// The recorder's controls column on wide windows (iPad).
+    static let recorderWidth: CGFloat = 620
 }

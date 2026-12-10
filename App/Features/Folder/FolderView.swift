@@ -3,6 +3,7 @@ import SwiftData
 import SiftCore
 
 /// A folder page (mockup folder()): breadcrumb, name, subfolders, recordings. folderID nil = Inbox.
+/// iPad (split layout): the content column. No Back button; a sidebar button while the Library column is hidden.
 struct FolderView: View {
     let folderID: UUID?
     @Environment(AppState.self) private var app
@@ -18,7 +19,11 @@ struct FolderView: View {
         let recs = listed.filter { $0.folder?.id == folderID }
         ScreenScroll {
             NavRow {
-                IconButton(.back, label: "Back") { pop() }
+                if !app.isSplit {
+                    IconButton(.back, label: "Back") { app.goBack() }
+                } else if !app.showsSidebar {
+                    IconButton(.sidebar, label: "Library") { app.goToLibrary() }
+                }
             } trailing: {
                 if let folderID {
                     IconButton(.folder, label: "New folder") { app.sheet = .newFolder(parent: folderID) }
@@ -30,7 +35,7 @@ struct FolderView: View {
                 SectionLabel("Folders")
                 ForEach(subs) { sub in
                     let id = sub.id
-                    LibTapRow(onTap: { app.path.append(.folder(id)) }, onLongPress: { app.menu = .folder(id, anchor: $0) }) {
+                    LibTapRow(onTap: { app.openFolder(id) }, onLongPress: { app.menu = .folder(id, anchor: $0) }) {
                         FolderRowLabel(name: sub.name, colorHex: tree.effectiveColor(of: id), trailing: .count(tree.deepCount(of: id)))
                     }
                 }
@@ -41,7 +46,9 @@ struct FolderView: View {
                 let now = Date()
                 ForEach(recs, id: \.id) { r in
                     let id = r.id
-                    RecordingRow(r, tree: tree, now: now) { app.openRecording(id: id) }
+                    RecordingRow(r, tree: tree, now: now, selected: app.isSplit && app.detailRoute == .recording(id)) {
+                        app.openRecording(id: id)
+                    }
                 }
             }
             if subs.isEmpty && recs.isEmpty {
@@ -57,7 +64,7 @@ struct FolderView: View {
 
     private func crumb(_ ancestors: [FolderNode], tree: FolderTree) -> some View {
         CrumbFlow(spacing: 7) {
-            Button("Library") { app.path.removeAll() }
+            Button("Library") { app.goToLibrary() }
                 .buttonStyle(CrumbButtonStyle())
             ForEach(ancestors) { a in
                 Text("/").typo(.crumb).foregroundStyle(Theme.mute).opacity(0.6).lineBox(.crumb)
@@ -68,10 +75,6 @@ struct FolderView: View {
         }
         .padding(.top, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func pop() {
-        if !app.path.isEmpty { app.path.removeLast() }
     }
 
     /// Back to an ancestor: trim the stack if it is there, else rebuild the stack along the folder path.

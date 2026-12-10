@@ -66,9 +66,9 @@ struct RecordingSummaryTab: View {
                 }
                 switch route {
                 case .none:
-                    Cta("Set up summary") { app.path.append(.settings) }
+                    Cta("Set up summary") { app.openSettings() }
                 case .chatGPT where ChatGPTAccount.shared.status == .expired:
-                    Cta("Sign in") { app.path.append(.settings) }
+                    Cta("Sign in") { app.openSettings() }
                 case .chatGPT, .apiKey:
                     Cta("Write summary") {
                         let id = recording.id

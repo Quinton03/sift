@@ -11,6 +11,10 @@ struct LaunchArgs {
     var chatGPTEmail: String?
     /// Sign-in opens the loopback listener's own /debug/start page instead of OpenAI (self-test of the redirect).
     var authLoopback = false
+    /// Start in the compact (iPhone) layout on an iPad, in a 390 pt strip (a stand-in for a narrow window).
+    var forceCompact = false
+    /// Switch between the split and the compact layout after this many seconds (live resize check).
+    var flipSizeAt: Double?
     var inMemory: Bool { seed }
 
     static let current: LaunchArgs = {
@@ -21,6 +25,8 @@ struct LaunchArgs {
         a.demoRecorder = args.contains("-uiDemoRecorder")
         if let i = args.firstIndex(of: "-uiScreen"), i + 1 < args.count { a.screen = args[i + 1] }
         a.authLoopback = args.contains("-uiAuthLoopback")
+        a.forceCompact = args.contains("-uiForceCompact")
+        if let i = args.firstIndex(of: "-uiFlipSizeAt"), i + 1 < args.count { a.flipSizeAt = Double(args[i + 1]) }
         if let i = args.firstIndex(of: "-uiChatGPT"), i + 1 < args.count { a.chatGPTEmail = args[i + 1] }
         if let i = args.firstIndex(of: "-uiAppearance"), i + 1 < args.count {
             a.appearance = args[i + 1] == "dark" ? .dark : args[i + 1] == "light" ? .light : nil
@@ -53,6 +59,8 @@ enum SeedID {
 /// library, search, folder (Lab), subfolder (Ops meetings), summary (n1), transcript (n1, playing at 0:31),
 /// menu (n1 + menu), move (n1 + move sheet), newfolder, newsubfolder (in Lab), recorder, recorder-paused,
 /// recorder-dest, processing, settings, settings-chatgpt (with -uiChatGPT <email>), inbox.
+/// iPad states (Lab / Ops meetings in the content column; on iPhone the same stack): ops-recording (n1),
+/// ops-transcript, ops-menu, ops-move, ops-newfolder (in Ops meetings), ops-settings.
 @MainActor
 enum DebugScreens {
     static func apply(_ screen: String, app: AppState) {
@@ -76,6 +84,15 @@ enum DebugScreens {
         case "processing": app.processing = true
         case "settings", "settings-chatgpt": app.path = [.settings]
         case "inbox": app.path = [.inbox]
+        case "ops-recording", "ops-transcript", "ops-menu", "ops-move":
+            app.path = [.folder(SeedID.lab), .folder(SeedID.labOps), .recording(SeedID.n1)]
+            if screen == "ops-transcript" { app.debugTab = "transcript" }
+            if screen == "ops-menu" { app.menu = .recording(SeedID.n1) }
+            if screen == "ops-move" { app.sheet = .moveRecording(SeedID.n1) }
+        case "ops-newfolder":
+            app.path = [.folder(SeedID.lab), .folder(SeedID.labOps)]
+            app.sheet = .newFolder(parent: SeedID.labOps)
+        case "ops-settings": app.path = [.folder(SeedID.lab), .folder(SeedID.labOps), .settings]
         default: break
         }
     }

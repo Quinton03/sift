@@ -1,9 +1,11 @@
 import XCTest
 
 /// UI checks on the simulator with seeded mockup data (DEBUG launch arguments, App/LaunchArgs.swift).
-/// testScreens saves one PNG per screen and appearance to $SIMULATOR_HOST_HOME/tq-shots/sift/ for the
-/// side-by-side check against design/mockup.html. Pick screens with TEST_RUNNER_SIFT_SCREENS="summary,menu".
+/// testScreens saves one PNG per screen, orientation and appearance to $SIMULATOR_HOST_HOME/tq-shots/sift/,
+/// named device-orientation-appearance-screen.png (iPhone: portrait only; iPad: portrait and landscape).
+/// Pick screens with TEST_RUNNER_SIFT_SCREENS="summary,menu".
 final class ScreenshotTests: XCTestCase {
+    /// iPhone screens (the side-by-side check against design/mockup.html).
     static let screens: [(file: String, screen: String)] = [
         ("01-library", "library"), ("02-search", "search"), ("03-folder", "folder"),
         ("04-subfolder", "subfolder"), ("05-summary", "summary"), ("06-transcript", "transcript"),
@@ -13,16 +15,43 @@ final class ScreenshotTests: XCTestCase {
         ("16-inbox", "inbox"), ("17-settings-chatgpt", "settings-chatgpt"),
     ]
 
-    override func setUp() {
-        continueAfterFailure = true
+    /// iPad screens. `screen` is the -uiScreen name ("library" = no screen arg). Extra steps run in `prepare`.
+    static let padScreens: [(file: String, screen: String)] = [
+        ("01-library", "library"), ("02-recording", "ops-recording"), ("03-transcript", "ops-transcript"),
+        ("04-menu", "ops-menu"), ("05-foldermenu", "foldermenu"), ("06-move", "ops-move"),
+        ("07-newfolder", "ops-newfolder"), ("08-settings", "ops-settings"), ("09-search", "search"),
+        ("10-inbox", "inbox"), ("11-recorder", "recorder"), ("12-recorder-dest", "recorder-dest"),
+        ("13-processing", "processing"), ("14-compact", "compact"), ("15-flip-to-compact", "flip-to-compact"),
+        ("16-flip-to-split", "flip-to-split"),
+    ]
+
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// "iphone16e", "ipadpro13", "ipadmini" (from the simulator name).
+    static var deviceTag: String {
+        let name = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? UIDevice.current.name
+        let lower = name.lowercased()
+        if lower.contains("ipad") && lower.contains("mini") { return "ipadmini" }
+        if lower.contains("ipad pro 13") { return "ipadpro13" }
+        if lower.contains("16e") { return "iphone16e" }
+        return lower.filter { $0.isLetter || $0.isNumber }
     }
 
-    private func launch(_ screen: String?, appearance: String = "light") -> XCUIApplication {
+    override func setUp() {
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func launch(_ screen: String?, appearance: String = "light", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         var args = ["-uiSeed", "-uiAppearance", appearance]
         if let screen { args += ["-uiScreen", screen] }
         if screen == "settings-chatgpt" { args += ["-uiChatGPT", "sam@example.com"] }
-        app.launchArguments = args
+        app.launchArguments = args + extra
         app.launch()
         return app
     }
@@ -33,20 +62,143 @@ final class ScreenshotTests: XCTestCase {
         let home = env["SIMULATOR_HOST_HOME"] ?? NSTemporaryDirectory()
         let dir = URL(fileURLWithPath: home).appendingPathComponent("tq-shots/sift")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for appearance in ["light", "dark"] {
-            for item in Self.screens where only?.contains(item.screen) ?? true {
-                let app = launch(item.screen, appearance: appearance)
-                // Let the seed, the overlays and their animations settle.
-                Thread.sleep(forTimeInterval: item.screen.hasPrefix("recorder") ? 2.5 : 1.5)
-                let shot = XCUIScreen.main.screenshot()
-                try shot.pngRepresentation.write(to: dir.appendingPathComponent("\(item.file)-\(appearance).png"))
-                let att = XCTAttachment(screenshot: shot)
-                att.name = "\(item.file)-\(appearance)"
-                att.lifetime = .keepAlways
-                add(att)
-                app.terminate()
+        let pad = Self.isPad
+        let list = pad ? Self.padScreens : Self.screens
+        let orientations: [(String, UIDeviceOrientation)] = pad
+            ? [("portrait", .portrait), ("landscape", .landscapeLeft)] : [("portrait", .portrait)]
+        for (orientationName, orientation) in orientations {
+            XCUIDevice.shared.orientation = orientation
+            for appearance in ["light", "dark"] {
+                for item in list where only?.contains(item.screen) ?? true {
+                    let app = pad ? launchPad(item.screen, appearance: appearance)
+                                  : launch(item.screen, appearance: appearance)
+                    // Let the seed, the overlays and their animations settle.
+                    Thread.sleep(forTimeInterval: item.screen.contains("recorder") ? 2.5 : 1.5)
+                    let name = "\(Self.deviceTag)-\(orientationName)-\(appearance)-\(item.file)"
+                    let shot = XCUIScreen.main.screenshot()
+                    try shot.pngRepresentation.write(to: dir.appendingPathComponent("\(name).png"))
+                    let att = XCTAttachment(screenshot: shot)
+                    att.name = name
+                    att.lifetime = .keepAlways
+                    add(att)
+                    app.terminate()
+                }
             }
         }
+    }
+
+    /// iPad screens with their extra steps.
+    private func launchPad(_ screen: String, appearance: String) -> XCUIApplication {
+        switch screen {
+        case "library":
+            return launch(nil, appearance: appearance)
+        case "foldermenu":
+            // Long press a folder row in the sidebar: the menu sits under the row.
+            let app = launch("ops-recording", appearance: appearance)
+            let row = app.staticTexts["New Generation Myanmar"].firstMatch
+            if row.waitForExistence(timeout: 5) { row.press(forDuration: 0.8) }
+            return app
+        case "compact":
+            return launch("ops-recording", appearance: appearance, extra: ["-uiForceCompact"])
+        case "flip-to-compact":
+            let app = launch("ops-recording", appearance: appearance, extra: ["-uiFlipSizeAt", "2"])
+            Thread.sleep(forTimeInterval: 3)
+            return app
+        case "flip-to-split":
+            let app = launch("ops-recording", appearance: appearance, extra: ["-uiForceCompact", "-uiFlipSizeAt", "2"])
+            Thread.sleep(forTimeInterval: 3)
+            return app
+        default:
+            return launch(screen, appearance: appearance)
+        }
+    }
+
+    // MARK: - iPad layout
+
+    /// A live resize across the size-class line keeps the folder and the recording (both ways).
+    func testResizeKeepsPlace() throws {
+        try XCTSkipUnless(Self.isPad, "iPad only")
+        let toCompact = launch("ops-recording", extra: ["-uiFlipSizeAt", "2"])
+        XCTAssertTrue(toCompact.staticTexts["Key points"].waitForExistence(timeout: 5))
+        XCTAssertTrue(toCompact.staticTexts["Ops meetings"].exists)
+        Thread.sleep(forTimeInterval: 2.5)
+        // Compact: the recording page on top of the Lab / Ops meetings stack.
+        XCTAssertTrue(toCompact.buttons["Back"].waitForExistence(timeout: 3))
+        XCTAssertTrue(toCompact.staticTexts["Key points"].exists)
+        toCompact.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(toCompact.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
+        toCompact.terminate()
+
+        let toSplit = launch("ops-recording", extra: ["-uiForceCompact", "-uiFlipSizeAt", "2"])
+        XCTAssertTrue(toSplit.buttons["Back"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertTrue(toSplit.staticTexts["Library"].waitForExistence(timeout: 3))
+        XCTAssertTrue(toSplit.staticTexts["Key points"].exists)
+        XCTAssertFalse(toSplit.buttons["Back"].exists)
+    }
+
+    /// Sidebar -> content -> detail; the record dock sits in the content column.
+    func testSplitColumns() throws {
+        try XCTSkipUnless(Self.isPad, "iPad only")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = launch(nil)
+        XCTAssertTrue(app.staticTexts["Library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Record"].exists)
+        app.staticTexts["New Generation Myanmar"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Board"].waitForExistence(timeout: 3))
+        app.staticTexts["Lab"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
+        app.staticTexts["Ops meetings"].firstMatch.tap()
+        let rec = app.staticTexts["Weekly ops sync"].firstMatch
+        XCTAssertTrue(rec.waitForExistence(timeout: 3))
+        rec.tap()
+        XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 3))
+        // Library, folder and recording show at once.
+        XCTAssertTrue(app.staticTexts["Library"].exists)
+        XCTAssertTrue(app.buttons["Record"].exists)
+    }
+
+    // MARK: - Keyboard (iPhone and iPad)
+
+    /// Shift-Cmd-N new folder, Esc closes it, Cmd-F search, Cmd-N recorder; nothing while the recorder shows.
+    func testKeyboardShortcuts() {
+        let app = launch("ops-recording", extra: ["-uiDemoRecorder"])
+        XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 5))
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.staticTexts["New folder"].waitForExistence(timeout: 3) || app.textFields["Name"].exists)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitGone(app.textFields["Name"], 3))
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["Search transcripts"].waitForExistence(timeout: 3))
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 3))
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.textFields["Name"].exists)
+    }
+
+    /// A recording that disappears while open: the iPad detail column clears, the iPhone page pops. No crash.
+    func testDeletedWhileOpen() {
+        let app = launch("ops-recording")
+        XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 5))
+        app.buttons["More"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        let confirm = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        confirm.tap()
+        XCTAssertTrue(waitGone(app.staticTexts["Key points"], 4))
+        XCTAssertTrue(app.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    private func waitGone(_ element: XCUIElement, _ timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if !element.exists { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return !element.exists
     }
 
     /// Sign in with ChatGPT, redirect path only (no OpenAI): the loopback listener on 127.0.0.1, the system
