@@ -46,7 +46,12 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIRequiresFullScreen: true
+        # iPad: every orientation, Split View and Stage Manager (no UIRequiresFullScreen).
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIBackgroundModes: [audio, remote-notification]
         UIAppFonts: [InterVariable.ttf]
         UIDesignRequiresCompatibility: true

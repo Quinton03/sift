@@ -3,6 +3,8 @@ import SwiftData
 import SiftCore
 
 /// Library home (mockup home()): settings, search, new folder; the folder tree; recent recordings.
+/// iPad (split layout): the sidebar column. Rows open their folder in the content column and recordings or
+/// Settings in the detail column; the rows on screen there keep a fill.
 struct LibraryView: View {
     @Environment(AppState.self) private var app
     @Query(sort: [SortDescriptor(\Folder.sortIndex), SortDescriptor(\Folder.createdAt)]) private var folders: [Folder]
@@ -19,7 +21,7 @@ struct LibraryView: View {
         let terms = showsSearch ? Search.terms(query) : []
         ScreenScroll {
             NavRow {
-                IconButton(.gear, label: "Settings") { app.path.append(.settings) }
+                IconButton(.gear, label: "Settings") { app.openSettings() }
             } trailing: {
                 IconButton(.search, label: "Search") { toggleSearch() }
                 IconButton(.folder, label: "New folder") { app.sheet = .newFolder(parent: nil) }
@@ -32,6 +34,13 @@ struct LibraryView: View {
                 results(terms: terms, tree: tree, listed: listed)
             }
         }
+        .onChange(of: app.searchRequest) { _, _ in openSearch() }
+        .onAppear { if app.searchPending { openSearch() } }
+    }
+
+    /// Split layout: the content and detail columns this row opens.
+    private func isShown(_ route: Route) -> Bool {
+        app.isSplit && (app.contentRoute == route || app.detailRoute == route)
     }
 
     // MARK: - Search field (mockup .srch)
@@ -58,6 +67,16 @@ struct LibraryView: View {
         .padding(.bottom, 40)
     }
 
+    /// Cmd-F: open the field (or keep it) and focus it once the Library is on screen.
+    private func openSearch() {
+        app.searchPending = false
+        searching = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(app.isSplit ? 50 : 400))
+            searchFocused = true
+        }
+    }
+
     private func toggleSearch() {
         if showsSearch {
             searching = false
@@ -77,11 +96,11 @@ struct LibraryView: View {
         let inboxCount = tree.directCount(of: nil)
         let rows = tree.visibleRows(open: app.openFolders)
         let recent = Array(listed.prefix(4))
-        let hasFolders = inboxCount > 0 || !rows.isEmpty
+        let hasFolders = inboxCount > 0 || !rows.isEmpty || isShown(.inbox)
         if hasFolders {
             SectionLabel("Folders")
-            if inboxCount > 0 {
-                LibTapRow(onTap: { app.path.append(.inbox) }) {
+            if inboxCount > 0 || isShown(.inbox) {
+                LibTapRow(onTap: { app.openInbox() }, selected: isShown(.inbox)) {
                     FolderRowLabel(name: "Inbox", colorHex: FolderPalette.fallback, trailing: .count(inboxCount))
                 }
             }
@@ -93,7 +112,7 @@ struct LibraryView: View {
             let now = Date()
             ForEach(recent, id: \.id) { r in
                 let id = r.id
-                RecordingRow(r, tree: tree, now: now) { app.openRecording(id: id) }
+                RecordingRow(r, tree: tree, now: now, selected: isShown(.recording(id))) { app.openRecording(id: id) }
             }
         }
         if !hasFolders && recent.isEmpty {
@@ -104,10 +123,11 @@ struct LibraryView: View {
     private func treeRow(_ row: TreeRow, tree: FolderTree) -> some View {
         let id = row.id
         return LibTapRow(
-            onTap: { app.path.append(.folder(id)) },
+            onTap: { app.openFolder(id) },
             onLongPress: { app.menu = .folder(id, anchor: $0) },
             toggleName: row.hasChildren ? (row.isOpen ? "Collapse" : "Expand") : nil,
-            onToggle: row.hasChildren ? { toggle(id) } : nil
+            onToggle: row.hasChildren ? { toggle(id) } : nil,
+            selected: isShown(.folder(id))
         ) {
             FolderRowLabel(name: row.node.name, colorHex: tree.effectiveColor(of: id), depth: row.depth,
                            trailing: .count(tree.deepCount(of: id)),
@@ -133,7 +153,8 @@ struct LibraryView: View {
         if !folderIDs.isEmpty {
             SectionLabel("Folders")
             ForEach(folderIDs, id: \.self) { id in
-                LibTapRow(onTap: { app.path.append(.folder(id)) }, onLongPress: { app.menu = .folder(id, anchor: $0) }) {
+                LibTapRow(onTap: { app.openFolder(id) }, onLongPress: { app.menu = .folder(id, anchor: $0) },
+                          selected: isShown(.folder(id))) {
                     FolderRowLabel(name: tree.node(id)?.name ?? "", colorHex: tree.effectiveColor(of: id),
                                    trailing: .count(tree.deepCount(of: id)))
                 }
@@ -145,7 +166,7 @@ struct LibraryView: View {
             let now = Date()
             ForEach(ranked, id: \.id) { r in
                 let id = r.id
-                RecordingRow(r, tree: tree, now: now) { app.openRecording(id: id) }
+                RecordingRow(r, tree: tree, now: now, selected: isShown(.recording(id))) { app.openRecording(id: id) }
             }
         }
         if folderIDs.isEmpty && ranked.isEmpty {

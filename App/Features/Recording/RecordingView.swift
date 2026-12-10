@@ -34,9 +34,15 @@ struct RecordingView: View {
             if let rec = recording {
                 ScreenScroll {
                     NavRow {
-                        IconButton(.back, label: "Back") { pop() }
+                        // iPad split layout: the page fills the detail column; no Back.
+                        if !app.isSplit {
+                            IconButton(.back, label: "Back") { pop() }
+                        }
                     } trailing: {
                         IconButton(.more, label: "More") { app.menu = .recording(recordingID) }
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                                app.moreButtonFrame = $0
+                            }
                     }
                     RecordingCrumb(recording: rec) { app.sheet = .moveRecording(recordingID) }
                         .padding(.top, 20)

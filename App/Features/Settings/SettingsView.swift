@@ -17,7 +17,10 @@ struct SettingsView: View {
     var body: some View {
         ScreenScroll {
             NavRow {
-                IconButton(.back, label: "Back") { if !app.path.isEmpty { app.path.removeLast() } }
+                // iPad split layout: Settings fills the detail column; there is nothing to go back to.
+                if !app.isSplit {
+                    IconButton(.back, label: "Back") { app.goBack() }
+                }
             } trailing: {
                 EmptyView()
             }

@@ -23,6 +23,8 @@ struct RecorderView: View {
             }
         }
         .padding(EdgeInsets(top: 54, leading: 28, bottom: 44, trailing: 28))
+        // Wide windows (iPad): a centered column; the dark background still fills the window.
+        .frame(maxWidth: Metrics.recorderWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Rec.bg)
         .ignoresSafeArea()

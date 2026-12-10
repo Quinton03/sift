@@ -143,7 +143,7 @@ check $r "background modes: audio + remote-notification (sync)"
 check $r "microphone + speech usage text"
 [ -f "$APP/InterVariable.ttf" ] && r=ok || r=no; check $r "Inter font bundled"
 [ -f "$APP/Assets.car" ] && r=ok || r=no; check $r "asset catalog (icon, colors)"
-if strings "$APP/Sift" | grep -qE -- '-uiSeed|-uiScreen|-uiDemoRecorder|-uiAppearance|-uiChatGPT|-uiAuthLoopback|-uiNoCloud|-uiCKSchemaDryRun|/debug/start'; then r=no; else r=ok; fi
+if strings "$APP/Sift" | grep -qE -- '-uiSeed|-uiScreen|-uiDemoRecorder|-uiAppearance|-uiChatGPT|-uiAuthLoopback|-uiNoCloud|-uiCKSchemaDryRun|-uiForceCompact|-uiFlipSizeAt|/debug/start'; then r=no; else r=ok; fi
 check $r "no DEBUG launch-arg strings in the binary"
 # No API keys of ours ship in the app: users paste their own key in Settings (Keychain).
 if strings -a "$APP/Sift" | grep -qE 'sk-[A-Za-z0-9_-]{20,}'; then r=no; else r=ok; fi

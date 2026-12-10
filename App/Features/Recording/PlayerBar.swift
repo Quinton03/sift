@@ -24,6 +24,8 @@ struct PlayerBar: View {
             }
             .padding(.top, 12).padding(.bottom, 12).padding(.leading, 12).padding(.trailing, 18)
             .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.fill))
+            // Wide windows (iPad): as wide as the reading column, centered.
+            .frame(maxWidth: Metrics.readingWidth - 28)
             .padding(.horizontal, 14)
             .padding(.bottom, 30)
         }
