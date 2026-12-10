@@ -11,6 +11,10 @@ struct LaunchArgs {
     var chatGPTEmail: String?
     /// Sign-in opens the loopback listener's own /debug/start page instead of OpenAI (self-test of the redirect).
     var authLoopback = false
+    /// The on-disk store opens without CloudKit (local only).
+    var noCloud = false
+    /// Writes NSPersistentCloudKitContainer's dry-run CloudKit schema to Documents (Debug/CKSchemaDryRun.swift).
+    var ckSchemaDryRun = false
     var inMemory: Bool { seed }
 
     static let current: LaunchArgs = {
@@ -21,6 +25,8 @@ struct LaunchArgs {
         a.demoRecorder = args.contains("-uiDemoRecorder")
         if let i = args.firstIndex(of: "-uiScreen"), i + 1 < args.count { a.screen = args[i + 1] }
         a.authLoopback = args.contains("-uiAuthLoopback")
+        a.noCloud = args.contains("-uiNoCloud")
+        a.ckSchemaDryRun = args.contains("-uiCKSchemaDryRun")
         if let i = args.firstIndex(of: "-uiChatGPT"), i + 1 < args.count { a.chatGPTEmail = args[i + 1] }
         if let i = args.firstIndex(of: "-uiAppearance"), i + 1 < args.count {
             a.appearance = args[i + 1] == "dark" ? .dark : args[i + 1] == "light" ? .light : nil
