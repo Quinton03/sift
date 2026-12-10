@@ -90,7 +90,12 @@ struct RootView: View {
             // The whole window, keyboard included (sheets cap their height with it; the split layout picks
             // its column count with it).
             Color.clear.ignoresSafeArea()
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { app.windowSize = $0 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                    let first = app.windowSize == .zero
+                    app.windowSize = size
+                    // First measure: start with the sidebar the width allows (no overlay flash at launch).
+                    if first { app.showsSidebar = app.wideEnoughForSidebar }
+                }
         }
         .statusBarHidden(app.recorder != nil)
         .onChange(of: split, initial: true) { _, isSplit in
@@ -149,6 +154,10 @@ struct SplitRoot: View {
         let wide = app.wideEnoughForSidebar
         let sidebarWidth: CGFloat = width >= 1300 ? 300 : 280
         let contentWidth: CGFloat = width >= 1000 ? 360 : 330
+        if width == 0 {
+            // Before the first measure the column count is unknown: plain paper, no guessed layout.
+            Theme.paper.ignoresSafeArea()
+        } else {
         ZStack(alignment: .leading) {
             HStack(spacing: 0) {
                 if wide && app.showsSidebar {
@@ -180,6 +189,7 @@ struct SplitRoot: View {
         .animation(.easeInOut(duration: 0.25), value: app.showsSidebar)
         .background(Theme.paper.ignoresSafeArea())
         .tint(Theme.ink)
+        }
     }
 
     private var content: some View {
