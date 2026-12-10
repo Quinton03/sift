@@ -66,7 +66,7 @@ enum DebugScreens {
     static func apply(_ screen: String, app: AppState) {
         app.openFolders = [SeedID.lab]
         switch screen {
-        case "search": app.debugSearch = true
+        case "search": app.debugSearch = true; app.showsSidebar = true
         case "folder": app.path = [.folder(SeedID.lab)]
         case "subfolder": app.path = [.folder(SeedID.lab), .folder(SeedID.labOps)]
         case "summary": app.path = [.recording(SeedID.n1)]

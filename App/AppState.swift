@@ -69,6 +69,8 @@ final class AppState {
     var moreButtonFrame: CGRect = .zero
     /// Cmd-F: LibraryView opens and focuses its search field when this changes.
     var searchRequest = 0
+    /// Cmd-F before the Library was on screen (the narrow-window sidebar): LibraryView opens search on appear.
+    var searchPending = false
 
     init(container: ModelContainer) { self.container = container }
 
@@ -109,7 +111,7 @@ final class AppState {
         dismissOverlays()
         if isSplit {
             path = folderChain(id)
-            if !wideEnoughForSidebar { showsSidebar = false }
+            closeOverlaySidebar()
         } else {
             path.append(.folder(id))
         }
@@ -119,7 +121,7 @@ final class AppState {
         dismissOverlays()
         if isSplit {
             path = [.inbox]
-            if !wideEnoughForSidebar { showsSidebar = false }
+            closeOverlaySidebar()
         } else {
             path.append(.inbox)
         }
@@ -129,6 +131,7 @@ final class AppState {
         dismissOverlays()
         if isSplit {
             path = contentPrefix + [.recording(id)]
+            closeOverlaySidebar()
         } else {
             path.append(.recording(id))
         }
@@ -138,6 +141,7 @@ final class AppState {
         dismissOverlays()
         if isSplit {
             path = contentPrefix + [.settings]
+            closeOverlaySidebar()
         } else {
             path.append(.settings)
         }
@@ -166,6 +170,12 @@ final class AppState {
             path.removeAll()
         }
         searchRequest += 1
+        searchPending = true
+    }
+
+    /// A narrow split window shows the sidebar over the content; a pick closes it.
+    private func closeOverlaySidebar() {
+        if !wideEnoughForSidebar { showsSidebar = false }
     }
 
     /// Split shows all three columns side by side from this window width; narrower windows hide the sidebar

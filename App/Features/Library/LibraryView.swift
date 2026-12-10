@@ -35,6 +35,7 @@ struct LibraryView: View {
             }
         }
         .onChange(of: app.searchRequest) { _, _ in openSearch() }
+        .onAppear { if app.searchPending { openSearch() } }
     }
 
     /// Split layout: the content and detail columns this row opens.
@@ -68,6 +69,7 @@ struct LibraryView: View {
 
     /// Cmd-F: open the field (or keep it) and focus it once the Library is on screen.
     private func openSearch() {
+        app.searchPending = false
         searching = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(app.isSplit ? 50 : 400))

@@ -98,7 +98,11 @@ struct RootView: View {
             guard !didSetup else { return }
             didSetup = true
             #if DEBUG
-            if LaunchArgs.current.seed { DebugSeed.seed(context) }
+            if LaunchArgs.current.seed {
+                DebugSeed.seed(context)
+                // The split default folder was picked before the seed existed.
+                app.path = []
+            }
             if let s = LaunchArgs.current.screen { DebugScreens.apply(s, app: app) }
             app.normalizeForSplit()
             if let delay = LaunchArgs.current.flipSizeAt {
@@ -129,53 +133,74 @@ struct RecordDock: View {
 
 /// iPad layout: sidebar = the Library tree, content = the folder or Inbox (with the record dock),
 /// detail = the recording, Settings or empty paper. Columns come from `app.path` (AppState.contentRoute and
-/// detailRoute). The system bars stay hidden; every column draws its own paper.
+/// detailRoute). Three plain columns on paper: NavigationSplitView drew column hairlines and hid the sidebar
+/// on each content change, so Sift lays the columns out itself. A window too narrow for three columns shows
+/// the sidebar over the content (scrim, tap outside or Esc to close).
 struct SplitRoot: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        NavigationSplitView(columnVisibility: visibility) {
-            LibraryView()
-                .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 340)
-                .toolbar(removing: .sidebarToggle)
-        } content: {
-            ZStack(alignment: .bottom) {
-                FolderView(folderID: contentFolderID)
-                    .id(app.contentRoute)
-                if app.showsDock {
-                    RecordDock().transition(.opacity)
+        let width = app.windowSize.width
+        let wide = app.wideEnoughForSidebar
+        let sidebarWidth: CGFloat = width >= 1300 ? 300 : 280
+        let contentWidth: CGFloat = width >= 1000 ? 360 : 330
+        ZStack(alignment: .leading) {
+            HStack(spacing: 0) {
+                if wide && app.showsSidebar {
+                    LibraryView()
+                        .frame(width: sidebarWidth)
+                        .transition(.move(edge: .leading))
                 }
+                content.frame(width: contentWidth)
+                detail.frame(maxWidth: .infinity)
             }
-            .background(Theme.paper.ignoresSafeArea())
-            .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 420)
-            .toolbar(.hidden, for: .navigationBar)
-        } detail: {
-            Group {
-                switch app.detailRoute {
-                case .recording(let id)?:
-                    RecordingView(recordingID: id).id(id)
-                case .settings?:
-                    SettingsView()
-                default:
-                    Theme.paper.ignoresSafeArea()
-                }
+
+            if !wide && app.showsSidebar {
+                Theme.scrim
+                    .ignoresSafeArea()
+                    .onTapGesture { app.showsSidebar = false }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                    .zIndex(1)
+                LibraryView()
+                    .frame(width: sidebarWidth)
+                    .background(Theme.paper.ignoresSafeArea())
+                    .transition(.move(edge: .leading))
+                    .zIndex(2)
+                EscapeKey { app.showsSidebar = false }
             }
-            .background(Theme.paper.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
         }
-        .navigationSplitViewStyle(.balanced)
+        .animation(.easeInOut(duration: 0.25), value: app.showsSidebar)
+        .background(Theme.paper.ignoresSafeArea())
         .tint(Theme.ink)
+    }
+
+    private var content: some View {
+        ZStack(alignment: .bottom) {
+            FolderView(folderID: contentFolderID)
+                .id(app.contentRoute)
+            if app.showsDock {
+                RecordDock().transition(.opacity)
+            }
+        }
+    }
+
+    private var detail: some View {
+        Group {
+            switch app.detailRoute {
+            case .recording(let id)?:
+                RecordingView(recordingID: id).id(id)
+            case .settings?:
+                SettingsView()
+            default:
+                Theme.paper.ignoresSafeArea()
+            }
+        }
     }
 
     private var contentFolderID: UUID? {
         if case .folder(let id)? = app.contentRoute { return id }
         return nil
-    }
-
-    private var visibility: Binding<NavigationSplitViewVisibility> {
-        Binding(
-            get: { app.showsSidebar ? .all : .doubleColumn },
-            set: { app.showsSidebar = $0 == .all })
     }
 }
 
