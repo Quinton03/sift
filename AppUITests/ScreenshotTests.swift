@@ -164,14 +164,18 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(nil)
         XCTAssertTrue(app.staticTexts["Library"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Record"].exists)
-        app.staticTexts["New Generation Myanmar"].firstMatch.tap()
+        let ngm = app.staticTexts.matching(NSPredicate(format: "label == %@", "New Generation Myanmar"))
+        tapHittable(ngm)
+        if !app.staticTexts["Board"].waitForExistence(timeout: 3) {
+            print("tq1191: first sidebar tap had no effect, tapping again")
+            tapHittable(ngm)
+        }
         XCTAssertTrue(app.staticTexts["Board"].waitForExistence(timeout: 3))
-        app.staticTexts["Lab"].firstMatch.tap()
+        tapHittable(app.staticTexts.matching(NSPredicate(format: "label == %@", "Lab")))
         XCTAssertTrue(app.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
-        app.staticTexts["Ops meetings"].firstMatch.tap()
-        let rec = app.staticTexts["Weekly ops sync"].firstMatch
-        XCTAssertTrue(rec.waitForExistence(timeout: 3))
-        rec.tap()
+        tapHittable(app.staticTexts.matching(NSPredicate(format: "label == %@", "Ops meetings")))
+        XCTAssertTrue(app.staticTexts["Weekly ops sync"].waitForExistence(timeout: 3))
+        tapHittable(app.staticTexts.matching(NSPredicate(format: "label == %@", "Weekly ops sync")))
         XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 3))
         // Library, folder and recording show at once.
         XCTAssertTrue(app.staticTexts["Library"].exists)
