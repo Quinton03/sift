@@ -28,7 +28,8 @@ remote-notification, usage texts, Inter font, no DEBUG launch-arg strings, no AP
   the build-2 store migration, the CloudKit model rules, the sync rules).
 - A build that changes `SchemaV2` needs a new schema version and a migration stage. Do not edit `SchemaV1`.
   A new field also needs a schema deploy to Production before the build ships (`docs/SYNC.md`).
-- UI screenshots on an iPhone 16e simulator (iOS 26, 390x844, the mockup size):
+- UI screenshots on iPhone 16e (iOS 26, 390x844, the mockup size), iPad Pro 13 and iPad mini simulators
+  (`docs/IPAD.md`):
   `xcodebuild test -project Sift.xcodeproj -scheme Sift -destination 'id=<sim>' -only-testing:SiftUITests`.
   PNGs go to `~/tq-shots/sift/` on the Mac. Compare them with `design/mockup.html`.
 
@@ -47,6 +48,6 @@ sign-in test steps.
 - 2026-12-09: 0.1.0 (2) uploaded from the Air (tq1187): Sign in with ChatGPT. Build
   `e2db6509-f489-4747-983c-7df9b4b9ec9a` is VALID and in "Sift Internal" by itself (IN_BETA_TESTING). Testers
   not changed.
-- 2026-12-09 (tq1191, branch `tq1191-sync`): iCloud sync in code. iCloud and push are on the
-  App ID. A signed archive fails until Q makes the container. Then deploy the schema (`docs/SYNC.md`).
+- 2026-12-10 (tq1191): iPad layout and iCloud sync merged to main. iCloud and push are on the App ID.
+  A signed archive fails until Q makes the container. Then deploy the schema (`docs/SYNC.md`).
 - Next build number: 3 (`scripts/testflight.sh` bumps it; commit `project.yml` after).
