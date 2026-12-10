@@ -13,6 +13,7 @@ public struct SummaryResult: Codable, Equatable, Sendable {
 public enum SummaryError: Error, Equatable, Sendable {
     case refusal(String)
     case api(String)          // error.message from an error JSON
+    case failed(code: String, message: String, param: String?)  // a stream error with error.code (ChatGPT plan errors)
     case incomplete(String)   // status incomplete, reason
     case noOutput
     case badJSON
@@ -60,21 +61,31 @@ public enum SummaryRequest {
 
     /// JSON body for POST /v1/responses: model, instructions, input (transcript), store false,
     /// text.format {type json_schema, name "summary", strict true, schema}. stream adds "stream": true.
-    public static func body(model: String, transcript: String, stream: Bool = false) -> Data {
+    /// inputAsMessages sends input as [{"role": "user", "content": transcript}]. structured false drops text.format.
+    public static func body(model: String, transcript: String, stream: Bool = false,
+                            inputAsMessages: Bool = false, structured: Bool = true) -> Data {
         var obj: [String: Any] = [
             "model": model,
             "instructions": instructions,
-            "input": transcript,
+            "input": inputAsMessages ? [["role": "user", "content": transcript]] as Any : transcript as Any,
             "store": false,
-            "text": ["format": [
+        ]
+        if structured {
+            obj["text"] = ["format": [
                 "type": "json_schema",
                 "name": "summary",
                 "strict": true,
                 "schema": schema,
-            ] as [String: Any]],
-        ]
+            ] as [String: Any]]
+        }
         if stream { obj["stream"] = true }
         return (try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])) ?? Data()
+    }
+
+    /// ChatGPT plan route (Sign in with ChatGPT): store false, stream true, input as a message array, and none of the
+    /// fields this route rejects (max_output_tokens, temperature, top_p, metadata, user, previous_response_id, ...).
+    public static func chatGPTBody(model: String, transcript: String, structured: Bool = true) -> Data {
+        body(model: model, transcript: transcript, stream: true, inputAsMessages: true, structured: structured)
     }
 }
 
@@ -141,8 +152,9 @@ public enum SummaryParser {
     }
 
     /// Parse SSE lines ("event: ..." / "data: {...}"). Collects response.output_text.delta, or takes
-    /// response.completed's full response; response.failed / error -> throws.
-    public static func parseStream(_ lines: [String]) throws -> SummaryResult {
+    /// response.completed's full response; response.failed / error -> throws (.failed when the error has a code).
+    /// requireCompleted: success only after response.completed (ChatGPT plan route).
+    public static func parseStream(_ lines: [String], requireCompleted: Bool = false) throws -> SummaryResult {
         var deltas = ""
         var refusal = ""
         var sawRefusal = false
@@ -174,21 +186,28 @@ public enum SummaryParser {
                 if let r = obj["response"] as? [String: Any] { completed = r }
             case "response.failed":
                 let resp = obj["response"] as? [String: Any]
-                let msg = ((resp?["error"] as? [String: Any])?["message"] as? String)
-                    ?? ((obj["error"] as? [String: Any])?["message"] as? String) ?? "Request failed"
+                let err = (resp?["error"] as? [String: Any]) ?? (obj["error"] as? [String: Any])
+                let msg = (err?["message"] as? String) ?? "Request failed"
+                if let code = err?["code"] as? String, !code.isEmpty {
+                    throw SummaryError.failed(code: code, message: msg, param: err?["param"] as? String)
+                }
                 throw SummaryError.api(msg)
             case "response.incomplete":
                 let resp = obj["response"] as? [String: Any]
                 let reason = ((resp?["incomplete_details"] as? [String: Any])?["reason"] as? String) ?? "unknown"
                 if deltas.isEmpty { throw SummaryError.incomplete(reason) }
             case "error":
-                let msg = (obj["message"] as? String)
-                    ?? ((obj["error"] as? [String: Any])?["message"] as? String) ?? "Request failed"
+                let err = obj["error"] as? [String: Any]
+                let msg = (obj["message"] as? String) ?? (err?["message"] as? String) ?? "Request failed"
+                if let code = (obj["code"] as? String) ?? (err?["code"] as? String), !code.isEmpty {
+                    throw SummaryError.failed(code: code, message: msg, param: (obj["param"] as? String) ?? (err?["param"] as? String))
+                }
                 throw SummaryError.api(msg)
             default: break
             }
         }
         if sawRefusal { throw SummaryError.refusal(refusal) }
+        if requireCompleted && completed == nil { throw SummaryError.incomplete("stream_ended") }
         if let completed, let r = try? parseResponse(completed) { return r }
         if deltas.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let completed { return try parseResponse(completed) }

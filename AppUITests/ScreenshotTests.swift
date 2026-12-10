@@ -10,7 +10,7 @@ final class ScreenshotTests: XCTestCase {
         ("07-menu", "menu"), ("08-move", "move"), ("09-newfolder", "newfolder"),
         ("10-newsubfolder", "newsubfolder"), ("11-recorder", "recorder"), ("12-recorder-paused", "recorder-paused"),
         ("13-recorder-dest", "recorder-dest"), ("14-processing", "processing"), ("15-settings", "settings"),
-        ("16-inbox", "inbox"),
+        ("16-inbox", "inbox"), ("17-settings-chatgpt", "settings-chatgpt"),
     ]
 
     override func setUp() {
@@ -21,6 +21,7 @@ final class ScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         var args = ["-uiSeed", "-uiAppearance", appearance]
         if let screen { args += ["-uiScreen", screen] }
+        if screen == "settings-chatgpt" { args += ["-uiChatGPT", "sam@example.com"] }
         app.launchArguments = args
         app.launch()
         return app
@@ -46,6 +47,37 @@ final class ScreenshotTests: XCTestCase {
                 app.terminate()
             }
         }
+    }
+
+    /// Sign in with ChatGPT, redirect path only (no OpenAI): the loopback listener on 127.0.0.1, the system
+    /// browser sheet, the callback, and the 302 to com.quinton.sift://auth-done that closes the sheet.
+    func testAuthLoopback() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiSeed", "-uiAuthLoopback", "-uiScreen", "settings"]
+        app.launch()
+        let button = app.buttons["Continue with ChatGPT"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.tap()
+        // iOS asks once: "Sift" wants to use "127.0.0.1" to sign in.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline {
+            if springboard.buttons["Continue"].exists { springboard.buttons["Continue"].tap(); break }
+            if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); break }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        XCTAssertTrue(app.staticTexts["Loopback OK"].waitForExistence(timeout: 20))
+    }
+
+    /// Settings with a signed-in ChatGPT account: email, Manage usage, Sign out, the account's models.
+    func testSettingsSignedIn() {
+        let app = launch("settings-chatgpt")
+        XCTAssertTrue(app.staticTexts["sam@example.com"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sign out"].exists)
+        XCTAssertTrue(app.buttons["Manage usage"].exists)
+        // Model rows are buttons, so the name is the button label.
+        XCTAssertTrue(app.buttons["GPT-6.1 Terra"].exists || app.staticTexts["GPT-6.1 Terra"].exists)
+        XCTAssertFalse(app.buttons["Continue with ChatGPT"].exists)
     }
 
     /// Library -> folder -> subfolder -> recording -> Transcript tab.

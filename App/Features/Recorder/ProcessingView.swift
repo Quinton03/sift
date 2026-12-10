@@ -25,9 +25,9 @@ struct ProcessingView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// No API key = no summary step.
+    /// No summary route = no summary step.
     private var title: String {
-        Keychain.hasAPIKey || LaunchArgs.current.seed ? "Writing the summary" : "Saving"
+        AISettings.route != .none || LaunchArgs.current.seed ? "Writing the summary" : "Saving"
     }
 }
 

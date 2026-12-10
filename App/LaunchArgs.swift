@@ -7,6 +7,10 @@ struct LaunchArgs {
     var screen: String?
     var appearance: ColorScheme?
     var demoRecorder = false
+    /// Settings shows this email as a signed-in ChatGPT account (in memory only; no Keychain, no network).
+    var chatGPTEmail: String?
+    /// Sign-in opens the loopback listener's own /debug/start page instead of OpenAI (self-test of the redirect).
+    var authLoopback = false
     var inMemory: Bool { seed }
 
     static let current: LaunchArgs = {
@@ -16,6 +20,8 @@ struct LaunchArgs {
         a.seed = args.contains("-uiSeed")
         a.demoRecorder = args.contains("-uiDemoRecorder")
         if let i = args.firstIndex(of: "-uiScreen"), i + 1 < args.count { a.screen = args[i + 1] }
+        a.authLoopback = args.contains("-uiAuthLoopback")
+        if let i = args.firstIndex(of: "-uiChatGPT"), i + 1 < args.count { a.chatGPTEmail = args[i + 1] }
         if let i = args.firstIndex(of: "-uiAppearance"), i + 1 < args.count {
             a.appearance = args[i + 1] == "dark" ? .dark : args[i + 1] == "light" ? .light : nil
         }
@@ -46,7 +52,7 @@ enum SeedID {
 /// Screen names for -uiScreen (match /tmp mockup render names):
 /// library, search, folder (Lab), subfolder (Ops meetings), summary (n1), transcript (n1, playing at 0:31),
 /// menu (n1 + menu), move (n1 + move sheet), newfolder, newsubfolder (in Lab), recorder, recorder-paused,
-/// recorder-dest, processing, settings, inbox.
+/// recorder-dest, processing, settings, settings-chatgpt (with -uiChatGPT <email>), inbox.
 @MainActor
 enum DebugScreens {
     static func apply(_ screen: String, app: AppState) {
@@ -68,7 +74,7 @@ enum DebugScreens {
             m.start()
             if screen == "recorder-dest" { app.sheet = .recorderDestination }
         case "processing": app.processing = true
-        case "settings": app.path = [.settings]
+        case "settings", "settings-chatgpt": app.path = [.settings]
         case "inbox": app.path = [.inbox]
         default: break
         }

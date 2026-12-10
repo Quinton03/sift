@@ -5,6 +5,7 @@ import SwiftData
 struct SiftApp: App {
     @State private var app: AppState?
     @State private var failed = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let args = LaunchArgs.current
@@ -32,6 +33,10 @@ struct SiftApp: App {
                 }
             }
             .preferredColorScheme(LaunchArgs.current.appearance)
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                // Keep the ChatGPT session fresh; bring back the sign-in listener if iOS closed it.
+                if phase == .active { ChatGPTAccount.shared.appBecameActive() }
+            }
         }
     }
 }

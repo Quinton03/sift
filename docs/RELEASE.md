@@ -25,9 +25,13 @@ it with `xcrun altool`. Commit the bumped build number after. Options: `--no-upl
   `xcodebuild test -project Sift.xcodeproj -scheme Sift -destination 'id=<sim>' -only-testing:SiftUITests`.
   PNGs go to `~/tq-shots/sift/` on the Mac. Compare them with `design/mockup.html`.
 
+- If the UI test runner stops with "Timed out waiting for AX loaded notification", erase the simulator
+  (`xcrun simctl erase <sim>`), boot it, wait about a minute, then run the tests again.
+
 ## Not testable on the simulator
-The microphone, live transcription (SpeechAnalyzer assets), recording with the screen locked and the
-OpenAI call need a real iPhone with iOS 26.
+The microphone, live transcription (SpeechAnalyzer assets), recording with the screen locked, the
+OpenAI call and the real ChatGPT sign-in need a real iPhone with iOS 26. See `docs/SIWC.md` for the
+sign-in test steps.
 
 ## Status
 - 2026-12-09: 0.1.0 (1) uploaded from the Air (tq1185). Build `3495794d-b6f2-44e0-b2a0-e6254f1e1544` is VALID and

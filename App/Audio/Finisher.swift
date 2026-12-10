@@ -85,7 +85,7 @@ enum Finisher {
         rec.refreshSearchText()
         save(ctx)
 
-        if Keychain.hasAPIKey, !rec.segments.isEmpty {
+        if AISettings.route != .none, !rec.segments.isEmpty {
             await SummaryService.run(recordingID: id, app: app)
         }
         return true

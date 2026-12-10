@@ -26,7 +26,9 @@ enum SummaryService {
         guard !jobs.summarizing.contains(recordingID) else { return }
         let context = app.context
         guard let recording = fetch(recordingID, context) else { return }
-        guard let key = Keychain.read(), !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let route = AISettings.route
+        let key = Keychain.read()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard route == .chatGPT || (route == .apiKey && !key.isEmpty) else { return }
 
         let segments = recording.segments
         guard segments.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
@@ -42,9 +44,18 @@ enum SummaryService {
             background.end()
         }
 
-        let model = AISettings.model
         let transcript = capped(TranscriptText.stampedText(segments))
-        let result = await OpenAIClient.summarize(transcript: transcript, model: model, apiKey: key)
+        let model: String
+        let result: Result<SummaryResult, OpenAIClient.Failure>
+        if route == .chatGPT {
+            // The user's ChatGPT plan only. No fallback to the API key or anything else.
+            model = ChatGPTAccount.shared.summaryModel
+            result = await ChatGPTClient.summarize(transcript: transcript, model: model)
+                .mapError { OpenAIClient.Failure(message: $0.message) }
+        } else {
+            model = AISettings.model
+            result = await OpenAIClient.summarize(transcript: transcript, model: model, apiKey: key)
+        }
 
         // The recording can be gone (deleted) while the request ran.
         guard let current = fetch(recordingID, context) else { return }

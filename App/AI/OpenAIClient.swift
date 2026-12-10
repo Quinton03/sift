@@ -83,6 +83,7 @@ enum OpenAIClient {
         switch error {
         case .refusal: return "The model refused"
         case .api(let text): return short(text) ?? "Summary failed"
+        case .failed(_, let text, _): return short(text) ?? "Summary failed"
         case .incomplete, .noOutput, .badJSON: return "Summary failed"
         }
     }

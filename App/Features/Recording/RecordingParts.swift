@@ -24,7 +24,8 @@ struct RecordingSummaryTab: View {
     let recording: Recording
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
-    /// nil until the tab appears (refreshed on every appear, e.g. back from Settings).
+    @Environment(\.openURL) private var openURL
+    /// The API key is not observable: nil until the tab appears (refreshed on every appear, e.g. back from Settings).
     @State private var hasKey: Bool?
 
     var body: some View {
@@ -63,15 +64,29 @@ struct RecordingSummaryTab: View {
                 if let error = recording.summaryError, !error.isEmpty {
                     EmptyLine(error)
                 }
-                if hasKey ?? Keychain.hasAPIKey {
+                switch route {
+                case .none:
+                    Cta("Set up summary") { app.path.append(.settings) }
+                case .chatGPT where ChatGPTAccount.shared.status == .expired:
+                    Cta("Sign in") { app.path.append(.settings) }
+                case .chatGPT, .apiKey:
                     Cta("Write summary") {
                         let id = recording.id
                         Task { await SummaryService.run(recordingID: id, app: app) }
                     }
-                } else {
-                    Cta("Add API key") { app.path.append(.settings) }
+                    if route == .chatGPT, recording.summaryError == ChatGPTFailure.usageLimitMessage {
+                        Cta("Manage usage", kind: .secondary) { openURL(ChatGPTAuth.usageURL) }
+                    }
                 }
             }
+        }
+    }
+
+    /// AISettings.route, with the API key read once per appear.
+    private var route: AISettings.Route {
+        switch ChatGPTAccount.shared.status {
+        case .signedIn, .expired: return .chatGPT
+        case .none, .planOff: return (hasKey ?? Keychain.hasAPIKey) ? .apiKey : .none
         }
     }
 

@@ -1,13 +1,18 @@
 import SwiftUI
+import SiftCore
 
-/// Settings: the OpenAI API key (Keychain) and the summary model. No other text.
+/// Settings: Sign in with ChatGPT (first choice), the OpenAI API key (Keychain), and the summary model.
+/// No other text.
 struct SettingsView: View {
     @Environment(AppState.self) private var app
+    @Environment(\.openURL) private var openURL
     @State private var draft = ""
     @State private var savedKey: String?
     @State private var model = AISettings.model
+    @State private var chatModel = AISettings.chatGPTModel
     @State private var loaded = false
     @FocusState private var keyFocused: Bool
+    private var account: ChatGPTAccount { ChatGPTAccount.shared }
 
     var body: some View {
         ScreenScroll {
@@ -18,6 +23,11 @@ struct SettingsView: View {
             }
             Headline("Settings")
 
+            SectionLabel("ChatGPT")
+            chatGPTSection
+
+            LibGap()
+
             SectionLabel("OpenAI API key")
             keySection
 
@@ -25,16 +35,91 @@ struct SettingsView: View {
 
             SectionLabel("Model")
             VStack(spacing: 0) {
-                ForEach(AISettings.models) { m in
-                    modelRow(m)
+                if usesChatGPT {
+                    ForEach(chatModels) { m in
+                        modelRow(name: m.name, on: m.slug == account.summaryModel) {
+                            chatModel = m.slug
+                            AISettings.chatGPTModel = m.slug
+                        }
+                    }
+                } else {
+                    ForEach(AISettings.models) { m in
+                        modelRow(name: m.name, on: m.id == model) {
+                            model = m.id
+                            AISettings.model = m.id
+                        }
+                    }
                 }
             }
         }
         .onAppear {
+            if account.status == .signedIn { Task { await account.loadModels() } }
             guard !loaded else { return }
             loaded = true
             savedKey = Self.nonEmpty(Keychain.read())
         }
+    }
+
+    // MARK: - ChatGPT
+
+    private var usesChatGPT: Bool {
+        account.status == .signedIn || account.status == .expired
+    }
+
+    @ViewBuilder private var chatGPTSection: some View {
+        let status = account.status
+        VStack(alignment: .leading, spacing: 0) {
+            if status == .none {
+                Cta("Continue with ChatGPT") { signIn(account.lastRegistration) }
+                if account.lastRegistration != nil {
+                    Color.clear.frame(height: 10)
+                    Cta("Use another account", kind: .secondary) { signIn(nil) }
+                }
+            } else {
+                FieldBox {
+                    Text(account.email ?? "ChatGPT")
+                        .typo(.field)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, minHeight: TextStyle.field.size * 1.5, alignment: .leading)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("chatgpt-email")
+                .padding(.bottom, 26)
+                switch status {
+                case .planOff:
+                    Cta("Turn on ChatGPT plan") { signIn(account.activeRegistration, consent: true) }
+                    Color.clear.frame(height: 10)
+                case .expired:
+                    Cta("Sign in again") { signIn(account.activeRegistration) }
+                    Color.clear.frame(height: 10)
+                case .signedIn:
+                    Cta("Manage usage", kind: .secondary) { openURL(ChatGPTAuth.usageURL) }
+                    Color.clear.frame(height: 10)
+                case .none:
+                    EmptyView()
+                }
+                Cta("Sign out", kind: .secondary) { Task { await account.signOut() } }
+            }
+            if let notice = account.notice, !notice.isEmpty {
+                EmptyLine(notice).padding(.top, 10).accessibilityIdentifier("chatgpt-notice")
+            }
+        }
+        .disabled(account.working)
+        .opacity(account.working ? 0.5 : 1)
+    }
+
+    private func signIn(_ registration: ChatGPTAccount.Registration?, consent: Bool = false) {
+        Task { await account.signIn(to: registration, consent: consent) }
+    }
+
+    /// The account's list; before it loads, the current pick alone.
+    private var chatModels: [ModelCatalog.Entry] {
+        _ = chatModel
+        if !account.models.isEmpty { return account.models }
+        let slug = account.summaryModel
+        return [ModelCatalog.Entry(slug: slug, name: AISettings.models.first { $0.id == slug }?.name ?? slug)]
     }
 
     // MARK: - API key
@@ -98,14 +183,10 @@ struct SettingsView: View {
 
     // MARK: - Model
 
-    private func modelRow(_ m: AISettings.Model) -> some View {
-        let on = m.id == model
-        return Button {
-            model = m.id
-            AISettings.model = m.id
-        } label: {
+    private func modelRow(name: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 14) {
-                Text(m.name)
+                Text(name)
                     .typo(.rowName)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
