@@ -35,6 +35,7 @@ struct LibraryView: View {
             }
         }
         .onChange(of: app.searchRequest) { _, _ in openSearch() }
+        .onChange(of: app.searchCloseRequest) { _, _ in if showsSearch { toggleSearch() } }
         .onAppear { if app.searchPending { openSearch() } }
     }
 

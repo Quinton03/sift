@@ -69,6 +69,8 @@ final class AppState {
     var moreButtonFrame: CGRect = .zero
     /// Cmd-F: LibraryView opens and focuses its search field when this changes.
     var searchRequest = 0
+    /// Esc with nothing else open: LibraryView closes its search field.
+    var searchCloseRequest = 0
     /// Cmd-F before the Library was on screen (the narrow-window sidebar): LibraryView opens search on appear.
     var searchPending = false
 
@@ -158,6 +160,22 @@ final class AppState {
             withAnimation(.easeInOut(duration: 0.25)) { showsSidebar = true }
         } else {
             path.removeAll()
+        }
+    }
+
+    /// Esc: close the top thing (menu, sheet, overlay sidebar, search). Nothing while the recorder or the
+    /// processing screen shows.
+    func escape() {
+        if menu != nil {
+            menu = nil
+        } else if sheet != nil {
+            sheet = nil
+        } else if coversWindow {
+            return
+        } else if isSplit && !wideEnoughForSidebar && showsSidebar {
+            showsSidebar = false
+        } else {
+            searchCloseRequest += 1
         }
     }
 

@@ -75,6 +75,11 @@ struct RootView: View {
                 ProcessingView().transition(.opacity).zIndex(6)
             }
 
+            if !app.coversWindow {
+                ShortcutKeys()
+            }
+            EscapeKey()
+
             MenuHost().zIndex(9)
             SheetHost().zIndex(8)
         }
@@ -154,6 +159,8 @@ struct SplitRoot: View {
                 content.frame(width: contentWidth)
                 detail.frame(maxWidth: .infinity)
             }
+            // The overlay sidebar is modal: VoiceOver (and UI tests) only see the sidebar while it is open.
+            .accessibilityHidden(!wide && app.showsSidebar)
 
             if !wide && app.showsSidebar {
                 Theme.scrim
@@ -166,8 +173,8 @@ struct SplitRoot: View {
                     .frame(width: sidebarWidth)
                     .background(Theme.paper.ignoresSafeArea())
                     .transition(.move(edge: .leading))
+                    .accessibilityAddTraits(.isModal)
                     .zIndex(2)
-                EscapeKey { app.showsSidebar = false }
             }
         }
         .animation(.easeInOut(duration: 0.25), value: app.showsSidebar)
@@ -243,7 +250,6 @@ struct MenuHost: View {
                             .padding(.leading, leading)
                             .padding(.top, max(8, top))
                     }
-                    EscapeKey { app.menu = nil }
                 }
                 .transition(.opacity.animation(.easeOut(duration: 0.12)))
             }
@@ -279,7 +285,6 @@ struct SheetHost: View {
                     .frame(maxHeight: maxHeight, alignment: .bottom)
                     .transition(.move(edge: .bottom))
                     .id(sheet)
-                    EscapeKey { app.sheet = nil }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -288,11 +293,48 @@ struct SheetHost: View {
     }
 }
 
-/// Esc (hardware keyboard) runs `action`. An invisible button: it only carries the shortcut.
-struct EscapeKey: View {
-    let action: () -> Void
+/// Hardware keyboard shortcuts: Cmd-N records, Shift-Cmd-N makes a folder, Cmd-F searches. Invisible buttons
+/// in the view tree (scene `.commands` did not fire on iPad). RootView drops them while the recorder or the
+/// processing screen covers the window, so the keys then do nothing.
+struct ShortcutKeys: View {
+    @Environment(AppState.self) private var app
+
     var body: some View {
-        Button("", action: action)
+        ZStack {
+            key("New Recording", "n", .command) {
+                app.startRecording(folderID: app.currentFolderID)
+            }
+            key("New Folder", "n", [.command, .shift]) {
+                app.dismissOverlays()
+                app.sheet = .newFolder(parent: app.currentFolderID)
+            }
+            key("Search", "f", .command) {
+                app.requestSearch()
+            }
+        }
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func key(_ title: String, _ char: Character, _ mods: EventModifiers,
+                     action: @escaping () -> Void) -> some View {
+        Button(title) {
+            guard !app.coversWindow else { return }
+            action()
+        }
+        .keyboardShortcut(KeyEquivalent(char), modifiers: mods)
+        .opacity(0)
+    }
+}
+
+/// Esc (hardware keyboard): `AppState.escape()` closes the top menu, sheet or overlay sidebar, then search.
+/// An invisible button: it only carries the shortcut.
+struct EscapeKey: View {
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        Button("") { app.escape() }
             .keyboardShortcut(.cancelAction)
             .opacity(0)
             .frame(width: 0, height: 0)
