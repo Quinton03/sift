@@ -27,7 +27,7 @@ struct PlayerBar: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 30)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .ignoresSafeArea(edges: .bottom)
     }
 

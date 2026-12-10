@@ -31,7 +31,7 @@ struct RootView: View {
                     RecordButton { app.startRecording(folderID: app.currentFolderID) }
                         .padding(.top, 34)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(edges: .bottom)
                 .transition(.opacity)
             }
