@@ -33,4 +33,6 @@ The microphone, live transcription (SpeechAnalyzer assets), recording with the s
 OpenAI call need a real iPhone with iOS 26.
 
 ## Status
-See the bottom of this file after each upload.
+- 2026-12-09: 0.1.0 (1) uploaded from the Air (tq1185). Build `3495794d-b6f2-44e0-b2a0-e6254f1e1544` is VALID and
+  in "Sift Internal" by itself (internal state IN_BETA_TESTING). altool reported 1 warning with no text.
+- Next build number: 2 (`scripts/testflight.sh` bumps it; commit `project.yml` after).
