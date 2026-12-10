@@ -104,20 +104,27 @@ struct SheetHost: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            if let sheet = app.sheet {
-                Theme.scrim.ignoresSafeArea()
-                    .onTapGesture { app.sheet = nil }
-                    .transition(.opacity)
-                SheetCard(onDismiss: { app.sheet = nil }) {
-                    SheetContent(kind: sheet)
+        GeometryReader { geo in
+            // The mockup pads 40 pt from the screen edge, which already clears the home indicator.
+            // Over the keyboard (a big inset), keep 20 pt.
+            let inset = geo.safeAreaInsets.bottom
+            let bottom = inset > 60 ? 20 : max(6, 40 - inset)
+            ZStack(alignment: .bottom) {
+                if let sheet = app.sheet {
+                    Theme.scrim.ignoresSafeArea()
+                        .onTapGesture { app.sheet = nil }
+                        .transition(.opacity)
+                    SheetCard(bottomPadding: bottom, onDismiss: { app.sheet = nil }) {
+                        SheetContent(kind: sheet)
+                    }
+                    .frame(maxHeight: UIScreen.main.bounds.height * 0.82, alignment: .bottom)
+                    .transition(.move(edge: .bottom))
+                    .id(sheet)
                 }
-                .frame(maxHeight: UIScreen.main.bounds.height * 0.82, alignment: .bottom)
-                .transition(.move(edge: .bottom))
-                .id(sheet)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .animation(.spring(response: 0.3, dampingFraction: 0.9), value: app.sheet)
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: app.sheet)
     }
 }
 

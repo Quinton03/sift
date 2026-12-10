@@ -173,7 +173,9 @@ private struct RecorderTimer: View {
                 .foregroundStyle(Theme.Rec.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .frame(height: 84)
+                // CSS line-height 1: trim Inter's taller natural line box to 84 pt.
+                // (A fixed 84 pt frame made the scale factor shrink the digits to about 80%.)
+                .lineBox(.timer)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

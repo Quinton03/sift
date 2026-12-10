@@ -193,6 +193,7 @@ struct FieldBox<Content: View>: View {
 /// Bottom sheet card: scrim, paper card with 30 pt top corners, grab bar, padding 12/28/40.
 /// SheetHost in RootView wraps every sheet in this.
 struct SheetCard<Content: View>: View {
+    var bottomPadding: CGFloat = 40
     let onDismiss: () -> Void
     @ViewBuilder var content: Content
     @State private var drag: CGFloat = 0
@@ -203,7 +204,7 @@ struct SheetCard<Content: View>: View {
                 .frame(maxWidth: .infinity).padding(.bottom, 22)
             content
         }
-        .padding(.top, 12).padding(.horizontal, Metrics.side).padding(.bottom, 40)
+        .padding(.top, 12).padding(.horizontal, Metrics.side).padding(.bottom, bottomPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
             .fill(Theme.paper).ignoresSafeArea(edges: .bottom))

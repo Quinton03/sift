@@ -28,7 +28,7 @@ final class ScreenshotTests: XCTestCase {
 
     func testScreens() throws {
         let env = ProcessInfo.processInfo.environment
-        let only = env["SIFT_SCREENS"].map { Set($0.split(separator: ",").map(String.init)) }
+        let only = env["SIFT_SCREENS"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
         let home = env["SIMULATOR_HOST_HOME"] ?? NSTemporaryDirectory()
         let dir = URL(fileURLWithPath: home).appendingPathComponent("tq-shots/sift")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -60,7 +60,7 @@ final class ScreenshotTests: XCTestCase {
         app.staticTexts["Weekly ops sync"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Action items"].exists)
-        app.staticTexts["Transcript"].firstMatch.tap()
+        app.descendants(matching: .any)["Transcript"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["0:12"].waitForExistence(timeout: 3))
     }
 
