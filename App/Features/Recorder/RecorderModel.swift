@@ -84,7 +84,8 @@ final class RecorderModel {
         let ctx = app.context
         let now = Date()
         let rec = Recording(id: recordingID, title: Format.defaultTitle(now), createdAt: now,
-                            folder: RecordingLookup.folder(folderID, in: ctx), status: .recording, pendingFileName: pendingName)
+                            folder: RecordingLookup.folder(folderID, in: ctx), status: .recording, pendingFileName: pendingName,
+                            originDevice: DeviceID.current)
         ctx.insert(rec)
         try? ctx.save()
         rowInserted = true

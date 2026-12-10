@@ -28,9 +28,8 @@ final class Player {
         finish.onFinish = { [weak self] in self?.didFinish() }
     }
 
-    /// Point the player at a recording's file. Missing file = play disabled.
-    func load(fileName: String) {
-        let newURL = fileName.isEmpty ? nil : AudioFiles.audioURL(fileName)
+    /// Point the player at a recording's local file (AudioSync.ensureLocal). nil or missing file = play disabled.
+    func load(url newURL: URL?) {
         if newURL != url {
             stop()
             audio = nil

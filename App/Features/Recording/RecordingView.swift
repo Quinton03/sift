@@ -74,8 +74,11 @@ struct RecordingView: View {
         .onChange(of: recording?.levelsData) { _, _ in
             bars = PlayerBar.bars(for: recording?.levels ?? [])
         }
-        .onChange(of: recording?.audioFileName) { _, name in
-            player.load(fileName: name ?? "")
+        .onChange(of: recording?.audioFileName) { _, _ in
+            loadAudio()
+        }
+        .onChange(of: recording?.audio?.byteCount) { _, _ in
+            loadAudio() // the synced audio can arrive after the row
         }
     }
 
@@ -105,12 +108,16 @@ struct RecordingView: View {
 
     // MARK: - Lifecycle
 
+    private func loadAudio() {
+        player.load(url: recording.flatMap { AudioSync.ensureLocal($0) })
+    }
+
     private func setup() {
         guard let rec = recording else {
             popIfShowing()
             return
         }
-        player.load(fileName: rec.audioFileName)
+        loadAudio()
         segments = rec.segments
         player.setSegments(segments)
         bars = PlayerBar.bars(for: rec.levels)
