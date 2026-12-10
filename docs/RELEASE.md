@@ -19,9 +19,6 @@ version, build, export compliance, privacy manifest, iPhone only, background aud
 no DEBUG launch-arg strings, no API key in the binary), exports `build/testflight/export/Sift.ipa` and uploads
 it with `xcrun altool`. Commit the bumped build number after. Options: `--no-upload`, `--unsigned`, `--no-bump`.
 
-On the Air, `~/.vocab-asc-mine/env` sets `ASC_P8_PATH` to a folder that is gone. Use
-`~/.vocab-asc-mine/AuthKey_<KEY_ID>.p8`.
-
 ## Checks before a build
 - `cd Packages/SiftCore && swift test` (model layer: folder tree, move, search, summary parsing, formats).
 - UI screenshots on an iPhone 16e simulator (iOS 26, 390x844, the mockup size):
