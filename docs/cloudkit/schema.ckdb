@@ -15,11 +15,15 @@
 //      Core Data moves a value over the 1 MB record limit to this asset field.
 //    - a to-one relationship becomes a STRING field CD_<relationship> that holds
 //      the recordName of the related record. The to-many side stores nothing.
+// 3. Core Data debug logs (Apple Developer Forums) show the serializer also writes
+//    CD_moveReceipt and CD_moveReceipt_ckAsset on each record. Apple does not
+//    document them. BYTES is an assumption.
 //
-// Do NOT import this file with cktool. Apple says not to build an existing
-// schema by hand. Let Core Data create the schema in the Development
-// environment (docs/SYNC.md), export it with cktool, and replace this file
-// with the export. Core Data can add helper record types that are not listed here.
+// Use: the container is new and empty, so an import to Development is safe
+// (Apple warns only about hand-building a schema that already holds data).
+// Validate first, import to Development, let a Development build sync on a
+// real device, export with cktool, and replace this file with the export.
+// Deploy to Production only after that (docs/SYNC.md).
 
 DEFINE SCHEMA
 
@@ -39,6 +43,8 @@ DEFINE SCHEMA
         CD_createdAt        TIMESTAMP,
         CD_sortIndex        INT64,
         CD_parent           STRING,
+        CD_moveReceipt      BYTES,
+        CD_moveReceipt_ckAsset ASSET,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
@@ -84,6 +90,8 @@ DEFINE SCHEMA
         CD_originDevice_ckAsset    ASSET,
         CD_folder                  STRING,
         CD_audio                   STRING,
+        CD_moveReceipt             BYTES,
+        CD_moveReceipt_ckAsset     ASSET,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
@@ -106,6 +114,8 @@ DEFINE SCHEMA
         CD_data             BYTES,
         CD_data_ckAsset     ASSET,
         CD_recording        STRING,
+        CD_moveReceipt      BYTES,
+        CD_moveReceipt_ckAsset ASSET,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
