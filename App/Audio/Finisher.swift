@@ -84,6 +84,7 @@ enum Finisher {
         }
         rec.refreshSearchText()
         save(ctx)
+        AudioSync.attach(rec, ctx: ctx)
 
         if AISettings.route != .none, !rec.segments.isEmpty {
             await SummaryService.run(recordingID: id, app: app)
@@ -168,6 +169,7 @@ enum Finisher {
         rec.status = .done
         rec.refreshSearchText()
         save(ctx)
+        AudioSync.attach(rec, ctx: ctx)
     }
 
     private static func discardRow(_ id: UUID, app: AppState) {

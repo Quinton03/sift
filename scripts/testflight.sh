@@ -134,13 +134,16 @@ echo "== Checks"
 [ "$(plist CFBundleVersion)" = "$build" ] && r=ok || r=no; check $r "build number $(plist CFBundleVersion)"
 [ "$(plist ITSAppUsesNonExemptEncryption)" = false ] && r=ok || r=no; check $r "ITSAppUsesNonExemptEncryption false"
 [ -f "$APP/PrivacyInfo.xcprivacy" ] && plutil -lint -s "$APP/PrivacyInfo.xcprivacy" && r=ok || r=no; check $r "privacy manifest"
-[ "$(plist UIDeviceFamily:0)" = 1 ] && [ -z "$(plist UIDeviceFamily:1)" ] && r=ok || r=no; check $r "iPhone only"
-[ "$(plist UIBackgroundModes:0)" = audio ] && r=ok || r=no; check $r "background audio"
+[ "$(plist UIDeviceFamily:0)" = 1 ] && [ "$(plist UIDeviceFamily:1)" = 2 ] && [ -z "$(plist UIDeviceFamily:2)" ] && r=ok || r=no
+check $r "iPhone and iPad"
+modes=$(plist UIBackgroundModes)
+grep -qE '^[[:space:]]*audio$' <<<"$modes" && grep -qE '^[[:space:]]*remote-notification$' <<<"$modes" && r=ok || r=no
+check $r "background modes: audio + remote-notification (sync)"
 [ -n "$(plist NSMicrophoneUsageDescription)" ] && [ -n "$(plist NSSpeechRecognitionUsageDescription)" ] && r=ok || r=no
 check $r "microphone + speech usage text"
 [ -f "$APP/InterVariable.ttf" ] && r=ok || r=no; check $r "Inter font bundled"
 [ -f "$APP/Assets.car" ] && r=ok || r=no; check $r "asset catalog (icon, colors)"
-if strings "$APP/Sift" | grep -qE -- '-uiSeed|-uiScreen|-uiDemoRecorder|-uiAppearance|-uiChatGPT|-uiAuthLoopback|/debug/start'; then r=no; else r=ok; fi
+if strings "$APP/Sift" | grep -qE -- '-uiSeed|-uiScreen|-uiDemoRecorder|-uiAppearance|-uiChatGPT|-uiAuthLoopback|-uiNoCloud|-uiCKSchemaDryRun|/debug/start'; then r=no; else r=ok; fi
 check $r "no DEBUG launch-arg strings in the binary"
 # No API keys of ours ship in the app: users paste their own key in Settings (Keychain).
 if strings -a "$APP/Sift" | grep -qE 'sk-[A-Za-z0-9_-]{20,}'; then r=no; else r=ok; fi
@@ -182,6 +185,20 @@ xcodebuild -exportArchive \
   > "$OUT_DIR/export.log" 2>&1 || true
 grep -E '^(\*\*|error:)' "$OUT_DIR/export.log" || true
 [ -f "$EXPORT_DIR/Sift.ipa" ] || { echo "export failed: see $OUT_DIR/export.log" >&2; exit 1; }
+
+# 6. Checks on the signed .ipa: the App Store profile must carry iCloud (CloudKit) and push for production.
+echo "== Signed entitlements"
+IPA_DIR="$OUT_DIR/ipa"
+rm -rf "$IPA_DIR" && mkdir -p "$IPA_DIR"
+unzip -q "$EXPORT_DIR/Sift.ipa" -d "$IPA_DIR"
+ENT="$OUT_DIR/entitlements.plist"
+codesign -d --entitlements :- "$IPA_DIR/Payload/Sift.app" > "$ENT" 2>/dev/null || true
+ent() { /usr/libexec/PlistBuddy -c "Print :$1" "$ENT" 2>/dev/null || true; }
+grep -q 'iCloud.com.quinton.sift' <<<"$(ent com.apple.developer.icloud-container-identifiers)" && r=ok || r=no
+check $r "iCloud container iCloud.com.quinton.sift"
+grep -q 'CloudKit' <<<"$(ent com.apple.developer.icloud-services)" && r=ok || r=no; check $r "iCloud services: CloudKit"
+[ "$(ent aps-environment)" = production ] && r=ok || r=no; check $r "aps-environment production"
+[ "$fail" = 0 ] || { echo "signed entitlement checks failed (see $ENT)" >&2; exit 1; }
 echo "== Exported $EXPORT_DIR/Sift.ipa ($version build $build)"
 if [ "$BUMP" = 1 ]; then
   echo "   Commit the bumped build number: git add project.yml && git commit -m \"Build $build\""
@@ -189,7 +206,7 @@ fi
 
 [ "$UPLOAD" = 1 ] || exit 0
 
-# 6. Upload. Apple processes it (about 5-30 minutes) before it shows in TestFlight. Then it
+# 7. Upload. Apple processes it (about 5-30 minutes) before it shows in TestFlight. Then it
 #    joins the internal group "Sift Internal" by itself (docs/RELEASE.md).
 echo "== Uploading to App Store Connect"
 xcrun altool --upload-app --type ios --file "$EXPORT_DIR/Sift.ipa" \

@@ -1,8 +1,8 @@
 import SwiftUI
 import SiftCore
 
-/// Settings: Sign in with ChatGPT (first choice), the OpenAI API key (Keychain), and the summary model.
-/// No other text.
+/// Settings: Sign in with ChatGPT (first choice), the OpenAI API key (Keychain), the summary model, and the
+/// iCloud sync state. No other text.
 struct SettingsView: View {
     @Environment(AppState.self) private var app
     @Environment(\.openURL) private var openURL
@@ -51,6 +51,11 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            LibGap()
+
+            SectionLabel("Sync")
+            syncRow
         }
         .onAppear {
             if account.status == .signedIn { Task { await account.loadModels() } }
@@ -179,6 +184,24 @@ struct SettingsView: View {
     /// "sk-...abcd": the first 3 and the last 4 characters only.
     private static func masked(_ key: String) -> String {
         "\(key.prefix(3))...\(key.suffix(4))"
+    }
+
+    // MARK: - Sync
+
+    /// "iCloud" and Off / On / Syncing / Error (SyncStatus). Read only.
+    private var syncRow: some View {
+        HStack(spacing: 14) {
+            Text("iCloud")
+                .typo(.rowName)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(SyncStatus.shared.state.rawValue)
+                .typo(.rowName)
+                .foregroundStyle(Theme.ink2)
+        }
+        .frame(height: 46)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("icloud-status")
     }
 
     // MARK: - Model

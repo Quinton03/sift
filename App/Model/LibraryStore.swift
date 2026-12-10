@@ -100,10 +100,10 @@ struct LibraryStore {
 
     /// Children first, by hand (the relationship delete rule is nullify).
     private func deleteSubtree(_ folder: Folder, keepRecordings: Bool) {
-        for child in Array(folder.children) {
+        for child in folder.subfolders {
             deleteSubtree(child, keepRecordings: keepRecordings)
         }
-        for recording in Array(folder.recordings) {
+        for recording in folder.recordingList {
             // A recording that is still being captured or finished is never deleted here: it goes to the Inbox.
             if keepRecordings || recording.status != .done {
                 recording.folder = nil
@@ -116,12 +116,13 @@ struct LibraryStore {
     }
 
     private func removeAudio(of recording: Recording) {
-        if !recording.audioFileName.isEmpty { AudioFiles.remove(AudioFiles.audioURL(recording.audioFileName)) }
-        if let pending = recording.pendingFileName, !pending.isEmpty { AudioFiles.remove(AudioFiles.pendingURL(pending)) }
+        // Names can come from another device (sync): only bare file names are joined to a folder.
+        if AudioFiles.isPlainName(recording.audioFileName) { AudioFiles.remove(AudioFiles.audioURL(recording.audioFileName)) }
+        if let pending = recording.pendingFileName, AudioFiles.isPlainName(pending) { AudioFiles.remove(AudioFiles.pendingURL(pending)) }
     }
 
     private func nextSortIndex(in parent: Folder?, excluding id: UUID?) -> Int {
-        let siblings = parent.map { Array($0.children) } ?? allFolders().filter { $0.parent == nil }
+        let siblings = parent.map(\.subfolders) ?? allFolders().filter { $0.parent == nil }
         let indexes = siblings.filter { $0.id != id }.map(\.sortIndex)
         return (indexes.max() ?? -1) + 1
     }

@@ -1,7 +1,8 @@
 import Foundation
 import SiftCore
 
-/// Transcribe a saved recording on device (the m4a, or the pending CAF when it did not convert).
+/// Transcribe a saved recording on device (the m4a, synced bytes written out first, or the pending CAF when it
+/// did not convert).
 /// Used after stop when live text was not available, by launch recovery and by the recording page's
 /// "Transcribe" button. Writes segments to the Recording. Returns false on failure.
 @MainActor
@@ -31,11 +32,8 @@ enum FileTranscriber {
 
     private static func audioURL(for rec: Recording) -> URL? {
         let fm = FileManager.default
-        if !rec.audioFileName.isEmpty {
-            let url = AudioFiles.audioURL(rec.audioFileName)
-            if fm.fileExists(atPath: url.path) { return url }
-        }
-        if let pending = rec.pendingFileName {
+        if let url = AudioSync.ensureLocal(rec) { return url }
+        if let pending = rec.pendingFileName, AudioFiles.isPlainName(pending) {
             let url = AudioFiles.pendingURL(pending)
             if fm.fileExists(atPath: url.path) { return url }
         }

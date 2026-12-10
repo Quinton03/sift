@@ -7,6 +7,7 @@ let package = Package(
     products: [.library(name: "SiftCore", targets: ["SiftCore"])],
     targets: [
         .target(name: "SiftCore"),
-        .testTarget(name: "SiftCoreTests", dependencies: ["SiftCore"]),
+        // Fixtures/build2: a builds 1-2 store (seed data only), read by path in StoreMigrationTests.
+        .testTarget(name: "SiftCoreTests", dependencies: ["SiftCore"], exclude: ["Fixtures"]),
     ]
 )

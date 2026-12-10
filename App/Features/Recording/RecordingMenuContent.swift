@@ -66,12 +66,10 @@ enum RecordingExport {
         return parts.joined(separator: "\n\n")
     }
 
-    /// The m4a under the recording's title (a link in tmp), or nil when there is no file.
+    /// The m4a under the recording's title (a link in tmp), or nil when there is no file here or in iCloud.
     static func shareFile(_ r: Recording) -> URL? {
-        guard !r.audioFileName.isEmpty else { return nil }
-        let source = AudioFiles.audioURL(r.audioFileName)
+        guard let source = AudioSync.ensureLocal(r) else { return nil }
         let fm = FileManager.default
-        guard fm.fileExists(atPath: source.path) else { return nil }
         let dir = fm.temporaryDirectory.appendingPathComponent("Share", isDirectory: true)
         try? fm.removeItem(at: dir)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -8,6 +8,9 @@
   Apple adds each new build to it by itself, about 2 minutes after the build is VALID. Do not attach builds by
   hand: `POST .../relationships/builds` on an "all builds" internal group answers 422.
   Check with `GET /v1/betaGroups/<group>/builds`.
+- Capabilities on the App ID: iCloud with CloudKit (`ICLOUD`, `XCODE_6`) and Push Notifications, added with the
+  API on 2026-12-09 (tq1191). The iCloud container `iCloud.com.quinton.sift` must exist and be assigned to the
+  App ID before a signed build works. The API cannot make containers. Steps: `docs/SYNC.md`.
 
 ## Make a build (on the M1 Air)
 ```
@@ -15,12 +18,16 @@ ASC_KEY_ID=<id> ASC_ISSUER_ID=<issuer> ASC_P8_PATH=<AuthKey_<id>.p8> scripts/tes
 ```
 It bumps `CURRENT_PROJECT_VERSION` in `project.yml`, runs `xcodegen generate`, archives Release with automatic
 signing through the API key (keychain: the Air's `vocab-signing` keychain), checks the archive (bundle id,
-version, build, export compliance, privacy manifest, iPhone only, background audio, usage texts, Inter font,
-no DEBUG launch-arg strings, no API key in the binary), exports `build/testflight/export/Sift.ipa` and uploads
-it with `xcrun altool`. Commit the bumped build number after. Options: `--no-upload`, `--unsigned`, `--no-bump`.
+version, build, export compliance, privacy manifest, iPhone and iPad, background modes audio and
+remote-notification, usage texts, Inter font, no DEBUG launch-arg strings, no API key in the binary), exports
+`build/testflight/export/Sift.ipa`, checks the signed entitlements (container `iCloud.com.quinton.sift`, CloudKit,
+`aps-environment` production) and uploads it with `xcrun altool`. Commit the bumped build number after. Options: `--no-upload`, `--unsigned`, `--no-bump`.
 
 ## Checks before a build
-- `cd Packages/SiftCore && swift test` (model layer: folder tree, move, search, summary parsing, formats).
+- `cd Packages/SiftCore && swift test` (model layer: folder tree, move, search, summary parsing, formats,
+  the build-2 store migration, the CloudKit model rules, the sync rules).
+- A build that changes `SchemaV2` needs a new schema version and a migration stage. Do not edit `SchemaV1`.
+  A new field also needs a schema deploy to Production before the build ships (`docs/SYNC.md`).
 - UI screenshots on an iPhone 16e simulator (iOS 26, 390x844, the mockup size):
   `xcodebuild test -project Sift.xcodeproj -scheme Sift -destination 'id=<sim>' -only-testing:SiftUITests`.
   PNGs go to `~/tq-shots/sift/` on the Mac. Compare them with `design/mockup.html`.
@@ -30,7 +37,8 @@ it with `xcrun altool`. Commit the bumped build number after. Options: `--no-upl
 
 ## Not testable on the simulator
 The microphone, live transcription (SpeechAnalyzer assets), recording with the screen locked, the
-OpenAI call and the real ChatGPT sign-in need a real iPhone with iOS 26. See `docs/SIWC.md` for the
+OpenAI call, the real ChatGPT sign-in and iCloud sync need a real iPhone (or iPad) with iOS 26. Sync needs two
+devices with the same Apple Account. See `docs/SIWC.md` for the
 sign-in test steps.
 
 ## Status
@@ -39,4 +47,6 @@ sign-in test steps.
 - 2026-12-09: 0.1.0 (2) uploaded from the Air (tq1187): Sign in with ChatGPT. Build
   `e2db6509-f489-4747-983c-7df9b4b9ec9a` is VALID and in "Sift Internal" by itself (IN_BETA_TESTING). Testers
   not changed.
+- 2026-12-09 (tq1191, branch `tq1191-sync`): iCloud sync in code. iCloud and push are on the
+  App ID. A signed archive fails until Q makes the container. Then deploy the schema (`docs/SYNC.md`).
 - Next build number: 3 (`scripts/testflight.sh` bumps it; commit `project.yml` after).
