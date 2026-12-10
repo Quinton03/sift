@@ -137,10 +137,10 @@ final class ScreenshotTests: XCTestCase {
     /// A live resize across the size-class line keeps the folder and the recording (both ways).
     func testResizeKeepsPlace() throws {
         try XCTSkipUnless(Self.isPad, "iPad only")
-        let toCompact = launch("ops-recording", extra: ["-uiFlipSizeAt", "2"])
+        let toCompact = launch("ops-recording", extra: ["-uiFlipSizeAt", "5"])
         XCTAssertTrue(toCompact.staticTexts["Key points"].waitForExistence(timeout: 5))
         XCTAssertTrue(toCompact.staticTexts["Ops meetings"].exists)
-        Thread.sleep(forTimeInterval: 2.5)
+        Thread.sleep(forTimeInterval: 5)
         // Compact: the recording page on top of the Lab / Ops meetings stack.
         XCTAssertTrue(toCompact.buttons["Back"].waitForExistence(timeout: 3))
         XCTAssertTrue(toCompact.staticTexts["Key points"].exists)
@@ -148,10 +148,11 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(toCompact.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
         toCompact.terminate()
 
-        let toSplit = launch("ops-recording", extra: ["-uiForceCompact", "-uiFlipSizeAt", "2"])
+        let toSplit = launch("ops-recording", extra: ["-uiForceCompact", "-uiFlipSizeAt", "5"])
         XCTAssertTrue(toSplit.buttons["Back"].waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 2.5)
-        XCTAssertTrue(toSplit.staticTexts["Library"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 5)
+        // Split: folder and recording side by side, no Back button (portrait keeps the sidebar closed).
+        XCTAssertTrue(toSplit.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
         XCTAssertTrue(toSplit.staticTexts["Key points"].exists)
         XCTAssertFalse(toSplit.buttons["Back"].exists)
     }
@@ -179,22 +180,27 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Keyboard (iPhone and iPad)
 
-    /// Shift-Cmd-N new folder, Esc closes it, Cmd-F search, Cmd-N recorder; nothing while the recorder shows.
+    /// Cmd-F search, Shift-Cmd-N new folder, Cmd-N recorder; nothing while the recorder shows. Esc is not
+    /// tested: XCUITest's Esc key never reached the app in the simulator (it did not close an open menu either).
     func testKeyboardShortcuts() {
         let app = launch("ops-recording", extra: ["-uiDemoRecorder"])
         XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 5))
-        app.typeKey("n", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.staticTexts["New folder"].waitForExistence(timeout: 3) || app.textFields["Name"].exists)
+        // The simulator drops the first hardware key after launch; Esc does nothing here.
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
-        XCTAssertTrue(waitGone(app.textFields["Name"], 3))
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(app.textFields["Search transcripts"].waitForExistence(timeout: 3))
-        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.textFields["Name"].waitForExistence(timeout: 3))
+        // Close the sheet with its scrim (top of the window).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(waitGone(app.textFields["Name"], 3))
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 3))
         app.typeKey("n", modifierFlags: [.command, .shift])
+        app.typeKey("f", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(app.textFields["Name"].exists)
+        XCTAssertTrue(app.buttons["Stop"].exists)
     }
 
     /// A recording that disappears while open: the iPad detail column clears, the iPhone page pops. No crash.
@@ -209,6 +215,30 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(waitGone(app.staticTexts["Key points"], 4))
         XCTAssertTrue(app.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// A narrow iPad window (portrait) hides the sidebar: open it with the "Library" button. Other layouts
+    /// already show the Library.
+    private func showLibrary(_ app: XCUIApplication) {
+        guard Self.isPad else { return }
+        let recent = app.staticTexts["Recent"]
+        if recent.waitForExistence(timeout: 3) && recent.isHittable { return }
+        let button = app.buttons["Library"].firstMatch
+        if button.waitForExistence(timeout: 3) { button.tap() }
+        _ = recent.waitForExistence(timeout: 3)
+    }
+
+    /// Taps the first on-screen match (a closing sidebar can still hold an off-screen copy).
+    private func tapHittable(_ query: XCUIElementQuery, timeout: TimeInterval = 3) {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let hit = query.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+                hit.tap()
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+        XCTFail("Nothing on screen to tap")
     }
 
     private func waitGone(_ element: XCUIElement, _ timeout: TimeInterval) -> Bool {
@@ -254,13 +284,14 @@ final class ScreenshotTests: XCTestCase {
     /// Library -> folder -> subfolder -> recording -> Transcript tab.
     func testNavigation() {
         let app = launch(nil)
+        showLibrary(app)
         XCTAssertTrue(app.staticTexts["Library"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Recent"].exists)
-        app.staticTexts["Lab"].firstMatch.tap()
+        tapHittable(app.staticTexts.matching(NSPredicate(format: "label == %@", "Lab")))
         XCTAssertTrue(app.staticTexts["Ops meetings"].waitForExistence(timeout: 3))
-        app.staticTexts["Ops meetings"].firstMatch.tap()
+        tapHittable(app.staticTexts.matching(NSPredicate(format: "label == %@", "Ops meetings")))
         XCTAssertTrue(app.staticTexts["Weekly ops sync"].waitForExistence(timeout: 3))
-        app.staticTexts["Weekly ops sync"].firstMatch.tap()
+        tapHittable(app.staticTexts.matching(NSPredicate(format: "label == %@", "Weekly ops sync")))
         XCTAssertTrue(app.staticTexts["Key points"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Action items"].exists)
         app.descendants(matching: .any)["Transcript"].firstMatch.tap()
@@ -287,6 +318,8 @@ final class ScreenshotTests: XCTestCase {
         name.tap()
         name.typeText("Grants")
         app.buttons["Create"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        showLibrary(app)
         XCTAssertTrue(app.staticTexts["Grants"].waitForExistence(timeout: 3))
     }
 }

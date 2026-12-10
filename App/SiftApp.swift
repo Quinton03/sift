@@ -38,41 +38,5 @@ struct SiftApp: App {
                 if phase == .active { ChatGPTAccount.shared.appBecameActive() }
             }
         }
-        .commands { SiftCommands(app: app) }
-    }
-}
-
-/// Hardware keyboard shortcuts (and the iPadOS menu bar). They do nothing while the recorder or the
-/// processing screen covers the window. Esc for sheets and menus lives in RootView (EscapeKey).
-struct SiftCommands: Commands {
-    let app: AppState?
-
-    private var enabled: Bool { app.map { !$0.coversWindow } ?? false }
-
-    var body: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("New Recording") {
-                guard let app, !app.coversWindow else { return }
-                app.startRecording(folderID: app.currentFolderID)
-            }
-            .keyboardShortcut("n", modifiers: .command)
-            .disabled(!enabled)
-
-            Button("New Folder") {
-                guard let app, !app.coversWindow else { return }
-                app.dismissOverlays()
-                app.sheet = .newFolder(parent: app.currentFolderID)
-            }
-            .keyboardShortcut("n", modifiers: [.command, .shift])
-            .disabled(!enabled)
-        }
-        CommandGroup(replacing: .textEditing) {
-            Button("Search") {
-                guard let app, !app.coversWindow else { return }
-                app.requestSearch()
-            }
-            .keyboardShortcut("f", modifiers: .command)
-            .disabled(!enabled)
-        }
     }
 }
