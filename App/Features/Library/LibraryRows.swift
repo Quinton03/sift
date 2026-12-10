@@ -4,12 +4,6 @@ import SiftCore
 
 // Library rows shared by the Library, Folder and Move screens (mockup .row, .d1/.d2, .rt).
 
-extension View {
-    /// Pads one line of text to the CSS line box (font size x line height; the mockup body is 1.5).
-    func libLineBox(_ s: TextStyle, _ lineHeight: CGFloat = 1.5) -> some View {
-        padding(.vertical, max(0, (s.size * lineHeight - Typo.uiFont(s).lineHeight) / 2))
-    }
-}
 
 /// One folder row. depth 0 = top-level style (46 high, 10 pt square swatch, 17/500 ink).
 /// depth >= 1 = 40 high, 24 pt indent per level, 6 pt dot, 16/400 ink2.
@@ -160,14 +154,14 @@ struct RecordingRow: View {
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .libLineBox(.rowName)
+                        .lineBox(.rowName)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(date)
                         .typo(.meta)
                         .foregroundStyle(Theme.mute)
                         .lineLimit(1)
                         .fixedSize()
-                        .libLineBox(.meta)
+                        .lineBox(.meta)
                 }
                 HStack(spacing: 7) {
                     Swatch(color: Theme.folder(colorHex), size: 6)
@@ -177,7 +171,7 @@ struct RecordingRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-                .libLineBox(.path)
+                .lineBox(.path)
             }
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -60,7 +60,7 @@ struct FolderView: View {
             Button("Library") { app.path.removeAll() }
                 .buttonStyle(CrumbButtonStyle())
             ForEach(ancestors) { a in
-                Text("/").typo(.crumb).foregroundStyle(Theme.mute).opacity(0.6).libLineBox(.crumb)
+                Text("/").typo(.crumb).foregroundStyle(Theme.mute).opacity(0.6).lineBox(.crumb)
                     .accessibilityHidden(true)
                 Button(a.name) { popTo(a.id, tree: tree) }
                     .buttonStyle(CrumbButtonStyle())
@@ -91,7 +91,7 @@ private struct CrumbButtonStyle: ButtonStyle {
             .typo(.crumb)
             .lineLimit(1)
             .foregroundStyle(configuration.isPressed ? Theme.ink : Theme.mute)
-            .libLineBox(.crumb)
+            .lineBox(.crumb)
             .contentShape(Rectangle())
     }
 }

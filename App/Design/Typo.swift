@@ -96,3 +96,12 @@ extension View {
             .lineSpacing(Typo.lineSpacing(s))
     }
 }
+
+extension View {
+    /// Pads (or trims, for tight titles) one line of text to the CSS line box: font size x line height.
+    /// The line height is the argument, else the style's, else the mockup body's 1.5.
+    func lineBox(_ s: TextStyle, _ lineHeight: CGFloat? = nil) -> some View {
+        let lh = lineHeight ?? s.lineHeight ?? 1.5
+        return padding(.vertical, (s.size * lh - Typo.uiFont(s).lineHeight) / 2)
+    }
+}

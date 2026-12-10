@@ -71,6 +71,7 @@ struct SectionLabel: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text).typo(.section).foregroundStyle(Theme.mute)
+            .lineBox(.section)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 10)
             .accessibilityAddTraits(.isHeader)
@@ -116,6 +117,7 @@ struct Headline: View {
     init(_ text: String, top: CGFloat = 28) { self.text = text; self.top = top }
     var body: some View {
         Text(text).typo(.h1).foregroundStyle(Theme.ink)
+            .lineBox(.h1)
             .padding(.top, top).padding(.bottom, 44)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
@@ -127,7 +129,7 @@ struct EmptyLine: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).typo(.empty).foregroundStyle(Theme.mute).padding(.vertical, 8)
+        Text(text).typo(.empty).foregroundStyle(Theme.mute).lineBox(.empty).padding(.vertical, 8)
     }
 }
 
@@ -220,7 +222,7 @@ struct SheetTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).typo(.sheetTitle).foregroundStyle(Theme.ink).padding(.bottom, 26)
+        Text(text).typo(.sheetTitle).foregroundStyle(Theme.ink).lineBox(.sheetTitle).padding(.bottom, 26)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
@@ -251,7 +253,7 @@ struct MenuItem: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 IconView(icon, size: 18).foregroundStyle(destructive ? Theme.rec : Theme.ink2)
-                Text(title).typo(.menuItem).foregroundStyle(destructive ? Theme.rec : Theme.ink)
+                Text(title).typo(.menuItem).foregroundStyle(destructive ? Theme.rec : Theme.ink).lineBox(.menuItem)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 11).padding(.horizontal, 12)
