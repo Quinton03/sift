@@ -267,7 +267,8 @@ final class RecorderModel {
     }
 
     private func updateDemo() {
-        let t = 9 + Double(demoTicks) / 10
+        // Holds at 00:09 for 3 s so the screenshot test (2.5 s wait) matches the mockup, then ticks.
+        let t = 9 + Double(max(0, demoTicks - 30)) / 10
         elapsed = t
         let words = Self.demoSentences.joined(separator: " ").split(separator: " ")
         let shown = min(words.count, max(0, Int((t.rounded(.down) * 2.4).rounded(.down))))
