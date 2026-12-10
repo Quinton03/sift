@@ -28,8 +28,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.quinton.sift
         PRODUCT_NAME: Sift
-        # Target level: xcodegen presets "1,2" here, which beats the project base.
-        TARGETED_DEVICE_FAMILY: "1"
+        # Target level: xcodegen presets "1,2" here, which beats the project base. iPhone and iPad.
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # iCloud (CloudKit container iCloud.com.quinton.sift) + push, for sync (docs/SYNC.md).
+        CODE_SIGN_ENTITLEMENTS: App/Sift.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: App/Info.plist
@@ -45,12 +47,12 @@ targets:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, remote-notification]
         UIAppFonts: [InterVariable.ttf]
         UIDesignRequiresCompatibility: true
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: Sift records audio so it can transcribe and summarize your talks.
-        NSSpeechRecognitionUsageDescription: Sift turns your recordings into text on this iPhone.
+        NSSpeechRecognitionUsageDescription: Sift turns your recordings into text on this device.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
   SiftUITests:
