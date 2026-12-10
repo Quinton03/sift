@@ -31,8 +31,8 @@ final class ScreenshotTests: XCTestCase {
     static var deviceTag: String {
         let name = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? UIDevice.current.name
         let lower = name.lowercased()
-        if lower.contains("ipad") && lower.contains("mini") { return "ipadmini" }
-        if lower.contains("ipad pro 13") { return "ipadpro13" }
+        if lower.contains("mini") { return "ipadmini" }
+        if lower.contains("ipad pro 13") || lower.contains("pro13") { return "ipadpro13" }
         if lower.contains("16e") { return "iphone16e" }
         return lower.filter { $0.isLetter || $0.isNumber }
     }
@@ -56,6 +56,17 @@ final class ScreenshotTests: XCTestCase {
         return app
     }
 
+    /// Landscape screenshots come back as portrait pixels plus an orientation flag; draw them upright.
+    static func upright(_ shot: XCUIScreenshot) -> Data {
+        let image = shot.image
+        guard image.imageOrientation != .up else { return shot.pngRepresentation }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: image.size, format: format).pngData { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+    }
+
     func testScreens() throws {
         let env = ProcessInfo.processInfo.environment
         let only = env["SIFT_SCREENS"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
@@ -66,9 +77,12 @@ final class ScreenshotTests: XCTestCase {
         let list = pad ? Self.padScreens : Self.screens
         let orientations: [(String, UIDeviceOrientation)] = pad
             ? [("portrait", .portrait), ("landscape", .landscapeLeft)] : [("portrait", .portrait)]
-        for (orientationName, orientation) in orientations {
+        // Narrow a run with TEST_RUNNER_SIFT_ORIENTATIONS="landscape" / TEST_RUNNER_SIFT_APPEARANCES="dark".
+        let orients = env["SIFT_ORIENTATIONS"].flatMap { $0.isEmpty ? nil : $0 }
+        let looks = env["SIFT_APPEARANCES"].flatMap { $0.isEmpty ? nil : $0 }
+        for (orientationName, orientation) in orientations where orients?.contains(orientationName) ?? true {
             XCUIDevice.shared.orientation = orientation
-            for appearance in ["light", "dark"] {
+            for appearance in ["light", "dark"] where looks?.contains(appearance) ?? true {
                 for item in list where only?.contains(item.screen) ?? true {
                     let app = pad ? launchPad(item.screen, appearance: appearance)
                                   : launch(item.screen, appearance: appearance)
@@ -76,7 +90,7 @@ final class ScreenshotTests: XCTestCase {
                     Thread.sleep(forTimeInterval: item.screen.contains("recorder") ? 2.5 : 1.5)
                     let name = "\(Self.deviceTag)-\(orientationName)-\(appearance)-\(item.file)"
                     let shot = XCUIScreen.main.screenshot()
-                    try shot.pngRepresentation.write(to: dir.appendingPathComponent("\(name).png"))
+                    try Self.upright(shot).write(to: dir.appendingPathComponent("\(name).png"))
                     let att = XCTAttachment(screenshot: shot)
                     att.name = name
                     att.lifetime = .keepAlways
@@ -95,7 +109,12 @@ final class ScreenshotTests: XCTestCase {
         case "foldermenu":
             // Long press a folder row in the sidebar: the menu sits under the row.
             let app = launch("ops-recording", appearance: appearance)
+            // A narrow window (portrait) shows the sidebar over the content after a tap on "Library".
             let row = app.staticTexts["New Generation Myanmar"].firstMatch
+            if !row.waitForExistence(timeout: 3) || !row.isHittable {
+                app.buttons["Library"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 0.6)
+            }
             if row.waitForExistence(timeout: 5) { row.press(forDuration: 0.8) }
             return app
         case "compact":
