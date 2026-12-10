@@ -1,0 +1,112 @@
+// Sift CloudKit schema, container iCloud.com.quinton.sift, private database.
+//
+// HAND-WRITTEN. NOT GENERATED.
+// initializeCloudKitSchema needs a signed-in iCloud account, even with the
+// .dryRun option. The simulator has no account, so the dry run fails with
+// "Unable to initialize without an iCloud account (CKAccountStatusNoAccount)".
+//
+// Sources:
+// 1. The SwiftData model SchemaV2 (Packages/SiftCore/Sources/SiftCore/Store/SchemaV2.swift),
+//    as printed by the DEBUG launch argument -uiCKSchemaDryRun.
+// 2. Apple, "Reading CloudKit Records for Core Data":
+//    - record type CD_<Entity>, plus a CD_entityName field
+//    - each attribute becomes CD_<attribute>
+//    - each String and Binary Data attribute also gets CD_<attribute>_ckAsset (ASSET).
+//      Core Data moves a value over the 1 MB record limit to this asset field.
+//    - a to-one relationship becomes a STRING field CD_<relationship> that holds
+//      the recordName of the related record. The to-many side stores nothing.
+//
+// Do NOT import this file with cktool. Apple says not to build an existing
+// schema by hand. Let Core Data create the schema in the Development
+// environment (docs/SYNC.md), export it with cktool, and replace this file
+// with the export. Core Data can add helper record types that are not listed here.
+
+DEFINE SCHEMA
+
+    RECORD TYPE CD_Folder (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        CD_entityName       STRING,
+        CD_id               STRING,
+        CD_name             STRING,
+        CD_name_ckAsset     ASSET,
+        CD_colorHex         STRING,
+        CD_colorHex_ckAsset ASSET,
+        CD_createdAt        TIMESTAMP,
+        CD_sortIndex        INT64,
+        CD_parent           STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_Recording (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        CD_entityName              STRING,
+        CD_id                      STRING,
+        CD_title                   STRING,
+        CD_title_ckAsset           ASSET,
+        CD_createdAt               TIMESTAMP,
+        CD_duration                DOUBLE,
+        CD_audioFileName           STRING,
+        CD_audioFileName_ckAsset   ASSET,
+        CD_segmentsData            BYTES,
+        CD_segmentsData_ckAsset    ASSET,
+        CD_summary                 STRING,
+        CD_summary_ckAsset         ASSET,
+        CD_keyPointsData           BYTES,
+        CD_keyPointsData_ckAsset   ASSET,
+        CD_actionItemsData         BYTES,
+        CD_actionItemsData_ckAsset ASSET,
+        CD_levelsData              BYTES,
+        CD_levelsData_ckAsset      ASSET,
+        CD_summaryError            STRING,
+        CD_summaryError_ckAsset    ASSET,
+        CD_summaryModel            STRING,
+        CD_summaryModel_ckAsset    ASSET,
+        CD_statusRaw               STRING,
+        CD_statusRaw_ckAsset       ASSET,
+        CD_pendingFileName         STRING,
+        CD_pendingFileName_ckAsset ASSET,
+        CD_searchText              STRING,
+        CD_searchText_ckAsset      ASSET,
+        CD_titleEdited             INT64,
+        CD_originDevice            STRING,
+        CD_originDevice_ckAsset    ASSET,
+        CD_folder                  STRING,
+        CD_audio                   STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // One AudioAsset per Recording (one-to-one, both sides store the key).
+    // CD_data holds the m4a file. Files over 1 MB go to CD_data_ckAsset.
+    RECORD TYPE CD_AudioAsset (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        CD_entityName       STRING,
+        CD_id               STRING,
+        CD_fileName         STRING,
+        CD_fileName_ckAsset ASSET,
+        CD_byteCount        INT64,
+        CD_data             BYTES,
+        CD_data_ckAsset     ASSET,
+        CD_recording        STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
